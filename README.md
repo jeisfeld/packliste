@@ -1,9 +1,29 @@
 # Packliste
 
-Selbst gehostete, deutschsprachige Web-App zum persönlichen Verwalten und Wiederverwenden von Packlisten. Meilenstein 1 enthält Anmeldung, Benutzerverwaltung, Datenbankschema und eine responsive Grundoberfläche. Listenbearbeitung, Import und PWA-Installation folgen in eigenen Meilensteinen. Die vorhandenen JSON-Dateien können bis zum Import privat aufbewahrt werden.
+Selbst gehostete, deutschsprachige Web-App zum persönlichen Verwalten und Wiederverwenden von Packlisten. Die Meilensteine 1 bis 3 umfassen Anmeldung, Benutzerverwaltung, Listenbearbeitung, Packmodus sowie Import und Export. Die installierbare PWA folgt in Meilenstein 4.
 
 - [Projektspezifikation](SPECIFICATION.md)
 - [Entwicklungsanweisungen](AGENTS.md)
+
+## Listen und Datenaustausch
+
+- **Neue Liste** legt eine Liste an. Im Modus **Bearbeiten** fügst du Gruppen und Artikel hinzu. Beim Bearbeiten eines Artikels kannst du ihn in eine andere Gruppe verschieben. Listen und Gruppen lassen sich am Griff ziehen oder über die Pfeiltasten in der Oberfläche verschieben. Artikel sortiert der Server alphabetisch nach deutscher Wörterbuchreihenfolge.
+- **Packen** zeigt den Fortschritt und erlaubt das Abhaken. **Nur offene anzeigen** blendet gepackte Artikel aus. **Häkchen zurücksetzen** öffnet alle Artikel der Liste nach einer Bestätigung. **Duplizieren** erstellt eine unabhängige Kopie mit offenen Artikeln.
+- **Importieren** nimmt UTF-8-Dateien in JSON v1 oder im unten dokumentierten CSV-Format an. Für die neun vorhandenen Packlisten die privat aufbewahrte JSON-Datei bzw. jede einzelne JSON-Datei auswählen, die Vorschau prüfen und **Importieren** bestätigen. Ein Import legt neue Listen an. Mit **Alle Artikel offen importieren** bleiben sämtliche Artikel der importierten Listen offen. Je Datei sind bis zu 4 MiB möglich.
+- Über **Liste exportieren** oder **Alle exportieren** kannst du JSON und CSV herunterladen. Verwende JSON als Backup und denselben Importweg zur Wiederherstellung. Eine Wiederherstellung fügt Listen hinzu und ersetzt vorhandene Listen nicht. Falls eine Sicherung größer als 4 MiB wird, exportiere die Listen einzeln für die spätere Wiederherstellung.
+
+### CSV-Format
+
+UTF-8, Komma als Trennzeichen, doppelte Anführungszeichen für Felder mit Kommas, Anführungszeichen oder Zeilenumbrüchen. Am einfachsten dient ein Export als Vorlage. Listen und Gruppen haben je eine eigene Zeile, damit leere Listen und Gruppen erhalten bleiben. Die Nummerierung beginnt bei 1. Gruppen werden pro Liste neu nummeriert. Die Zeilenfolge legt die Reihenfolge der Listen und Gruppen fest.
+
+```csv
+type,list_index,category_index,list,category,name,quantity,packed,note
+list,1,,Reise,,,,,
+category,1,1,Reise,Kleidung,,,,
+item,1,1,Reise,Kleidung,T-Shirt,2,0,
+```
+
+Der Packstatus ist `0` für offen und `1` für gepackt. Ein fehlender Packstatus wird in der Vorschau gemeldet und der Artikel offen importiert. CSV-Exporte schützen Text, der in Tabellenprogrammen als Formel ausgewertet werden könnte, mit einem führenden Apostroph. Beim Import eines solchen Exports wird der ursprüngliche Text wiederhergestellt.
 
 ## Struktur
 
@@ -51,7 +71,7 @@ php -l db_config.example.php
 PACKLISTE_TEST_CONFIG=/absoluter/privater/testpfad/db_config.php python3 tests/auth.py
 ```
 
-Der Test prüft wiederholte Migration, einmaliges Admin-Setup, Anmeldebegrenzung, CSRF, Benutzerrollen, Sitzungswechsel, Tokenrotation und Widerruf sowie die Routen und Assets unter `/packliste/`. Der zusätzliche Modus `python3 tests/auth.py --shared-hosting` prüft mit einer weiteren leeren Testdatenbank den SQL-Import, den einmaligen Einrichtungscode und die private Konfiguration im kopierten Web-Verzeichnis.
+Der Test prüft wiederholte Migration, einmaliges Admin-Setup, Anmeldebegrenzung, CSRF, Benutzerrollen, Sitzungswechsel, Tokenrotation und Widerruf sowie Listenoperationen, Kontotrennung, Sortierung, Duplizieren, atomaren Import, JSON/CSV-Rundlauf und die Routen und Assets unter `/packliste/`. Der zusätzliche Modus `python3 tests/auth.py --shared-hosting` prüft mit einer weiteren leeren Testdatenbank den SQL-Import, den einmaligen Einrichtungscode und die private Konfiguration im kopierten Web-Verzeichnis.
 
 ## STRATO-Installation per SQL und Dateiupload
 
@@ -63,7 +83,7 @@ Ziel ist `https://jeisfeld.de/packliste/`. Für diesen Weg genügen die SQL-Ober
 4. Mit einem Passwortgenerator einen zufälligen Code aus **24 Buchstaben und Ziffern** erzeugen. In [02-admin-code.sql](database/shared-hosting/02-admin-code.sql) den Platzhalter `HIER_CODE_EINTRAGEN` durch den eigenen Code ersetzen, die einfachen Anführungszeichen stehen lassen und das einzelne SQL-Statement ausführen. Die App über HTTPS öffnen und im Formular **Administratorkonto einrichten** genau denselben Code eingeben. Groß- und Kleinschreibung beachten. Der Code gilt 24 Stunden und wird beim Anlegen des Kontos verbraucht. Solange noch kein Konto existiert, ersetzt ein weiterer Lauf mit einem neu erzeugten Code den bisherigen.
 5. Über HTTPS Anmeldung, Styles und Favicon unter `/packliste/` prüfen. SQL-Dateien, Tests, CLI-Werkzeuge und das Git-Verzeichnis bleiben außerhalb des Uploads.
 
-Hat die Datenbank bereits ein Schema mit Migrationshistorie, zuerst ein Backup erstellen und nur die fehlenden Migrationen einspielen. Bei einer Installation des vorherigen Meilensteins kann die idempotente `01-schema.sql` die fehlende Tabelle für das Admin-Setup und deren Historieneintrag ergänzen. Das vorhandene Administratorkonto bleibt gültig.
+Hat die Datenbank bereits ein Schema mit Migrationshistorie, zuerst ein Backup erstellen und nur die fehlenden Migrationen einspielen. Bei einer Installation des vorherigen Meilensteins kann die idempotente `01-schema.sql` die fehlende Tabelle für das Admin-Setup und deren Historieneintrag ergänzen. Das vorhandene Administratorkonto bleibt gültig. Für das Update von Meilenstein 1 auf 2 und 3 sind keine neuen SQL-Migrationen nötig. Lade den Inhalt des aktualisierten `web/` hoch und behalte die bestehende private `db_config.php` bei.
 
 Die SQL-Sammlung lässt sich nach neuen Migrationen mit `php bin/build-install-sql.php > database/shared-hosting/01-schema.sql` regenerieren.
 

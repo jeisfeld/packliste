@@ -26,6 +26,7 @@ config/config.php
 # Dependencies and local tooling
 /vendor/
 /node_modules/
+__pycache__/
 .DS_Store
 .idea/
 .vscode/

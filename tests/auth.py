@@ -12,6 +12,8 @@ import time
 import urllib.error
 import urllib.request
 
+from packing import run_packing_checks
+
 PROJECT = Path(__file__).resolve().parents[1]
 ADMIN_PASSWORD = "Admin Testkonto 482!"
 USER_PASSWORD = "Benutzer Testkonto 135!"
@@ -26,11 +28,9 @@ class Browser:
         self.csrf = ""
 
     def call(self, path, body=None, expected=200, csrf=True):
-        headers = {}
+        headers = {"X-CSRF-Token": self.csrf} if csrf and self.csrf else {}
         if body is not None:
-            headers = {"Content-Type": "application/json"}
-            if csrf:
-                headers["X-CSRF-Token"] = self.csrf
+            headers["Content-Type"] = "application/json"
             body = json.dumps(body).encode()
         request = urllib.request.Request(BASE + path, data=body, headers=headers)
         try:
@@ -92,10 +92,16 @@ def run_checks():
     assert old_cookie.path == "/packliste/" and old_cookie.expires > time.time() + 179 * 86400
     assert old_cookie.has_nonstandard_attr("HttpOnly") and old_cookie.get_nonstandard_attr("SameSite") == "Lax"
 
+    expiry_query = ("SELECT UNIX_TIMESTAMP(t.expires_at) FROM auth_tokens t "
+                    "JOIN users u ON u.id = t.user_id WHERE u.username = 'person'")
+    old_expiry = execute_sql(expiry_query)
     member.close_session()
     assert member.state()["user"]["username"] == "person"
     rotated = member.cookie("device")
-    assert rotated.value != old_cookie.value and rotated.expires == old_cookie.expires
+    assert rotated.value != old_cookie.value
+    # CookieJar interprets Max-Age against its own clock, which can cross a second boundary.
+    assert abs(rotated.expires - old_cookie.expires) <= 1
+    assert execute_sql(expiry_query) == old_expiry
     stale = Browser()
     stale.cookies.set_cookie(old_cookie)
     assert stale.state()["user"] is None
@@ -125,6 +131,7 @@ def run_checks():
     admin.action("set-active", username="admin_test", active=False, expected=404)
     admin.action("set-active", username="person", active=True)
     member.login("person", NEW_PASSWORD)
+    run_packing_checks(Browser, admin, member, execute_sql, ADMIN_PASSWORD)
 
     for _ in range(8):
         stale.login("unbekannt", "ungeeignet", expected=401)

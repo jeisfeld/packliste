@@ -74,6 +74,11 @@ async function update(message = '', focus = false) {
         }
         accountList.append(row);
     }
+    if (state.user) {
+        window.packingWorkspace.open(state.user.username);
+    } else {
+        window.packingWorkspace.reset();
+    }
     statusMessage.textContent = message;
     if (focus) (state.user ? workspace : state.setupAvailable ? setup : login).querySelector('h1').focus();
 }

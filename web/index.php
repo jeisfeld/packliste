@@ -29,6 +29,7 @@ try {
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/packing.js" defer></script>
   <script src="assets/app.js" defer></script>
 </head>
 <body>
@@ -64,7 +65,50 @@ try {
     <div id="workspace" hidden>
       <p class="account" id="identity"></p>
       <h1 tabindex="-1">Meine Packlisten</h1>
-      <p class="card empty">Hier findest du deine Packlisten, sobald die Listenverwaltung verfügbar ist.</p>
+      <p id="packing-status" role="status" aria-live="polite"></p>
+      <div class="packing-layout">
+        <aside class="card packing-sidebar" aria-label="Listenübersicht">
+          <div class="packing-actions">
+            <button type="button" id="new-list">Neue Liste</button>
+            <button type="button" id="import-lists" class="secondary">Importieren</button>
+          </div>
+          <ul id="packing-lists"></ul>
+          <details id="export-all" hidden>
+            <summary>Alle exportieren</summary>
+            <div class="packing-actions">
+              <button type="button" class="secondary" data-export="json">JSON</button>
+              <button type="button" class="secondary" data-export="csv">CSV</button>
+            </div>
+          </details>
+        </aside>
+        <section id="packing-list" class="card" aria-label="Ausgewählte Packliste"></section>
+      </div>
+      <dialog id="packing-editor" aria-labelledby="editor-heading">
+        <form method="dialog">
+          <h2 id="editor-heading"></h2>
+          <div id="editor-fields"></div>
+          <p class="feedback" aria-live="polite"></p>
+          <div class="packing-actions">
+            <button type="submit">Speichern</button>
+            <button type="button" class="secondary" data-close>Abbrechen</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="packing-import" aria-labelledby="import-heading">
+        <form method="dialog">
+          <h2 id="import-heading">Packlisten importieren</h2>
+          <label>JSON- oder CSV-Datei<input type="file" id="import-file" accept=".json,.csv" required></label>
+          <label class="checkbox"><input type="checkbox" id="import-reset"> Alle Artikel offen importieren</label>
+          <p class="hint">Die Listen werden als neue Listen angelegt.</p>
+          <div id="import-preview" hidden></div>
+          <p class="feedback" aria-live="polite"></p>
+          <div class="packing-actions">
+            <button type="submit" id="preview-prepare">Vorschau</button>
+            <button type="button" id="preview-confirm" hidden>Importieren</button>
+            <button type="button" class="secondary" data-close>Abbrechen</button>
+          </div>
+        </form>
+      </dialog>
       <details class="card">
         <summary>Passwort ändern</summary>
         <form id="password-form" method="post">

@@ -31,7 +31,7 @@ Eigenständige, deutschsprachige Anwendung als Ersatz für einen nicht mehr gepf
 
 ### Datenaustausch
 - JSON-Import und -Export vollständiger Listen und optional aller eigenen Listen, sowie CSV-Import/Export mit Listen- und Gruppenspalten. Import zeigt Vorschau, meldet Fehler, validiert und importiert atomar; keine stillen Datenverluste oder Überschreiben bestehender Listen (standardmäßig neue Listen).
-- Die neun vorhandenen Packlisten wurden separat in das dokumentierte JSON-Format konvertiert. Die privaten Dateien bleiben außerhalb des Repositorys und werden in Meilenstein 3 importiert. Für frühere PDF-Exporte ist kein Parser im laufenden Produkt nötig.
+- Die neun vorhandenen Packlisten wurden separat in das dokumentierte JSON-Format konvertiert. Die privaten Dateien bleiben außerhalb des Repositorys und können über die Importvorschau eingelesen werden. Für frühere PDF-Exporte ist kein Parser im laufenden Produkt nötig.
 - Reihenfolge der Listen in einem Import und der Gruppen aus dem Import erhalten. Artikel gemäß alphabetischer Regel darstellen, nicht anhand der alten Reihenfolge. Bei Migration den zuverlässig erkennbaren Packstatus übernehmen; wenn er nicht erkennbar ist, offen setzen und darauf hinweisen. Optional alle importierten Häkchen zurücksetzen.
 - Backup und Wiederherstellung über versioniertes JSON; keine Anmeldedaten/Token exportieren.
 
