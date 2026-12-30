@@ -65,6 +65,9 @@ Array-Reihenfolge definiert die manuelle Listen- und Gruppenreihenfolge. `note` 
 
 ## Architektur und Datenmodell
 
+- Verbindliche Repository-Struktur: Top-Level-Verzeichnis `web/` enthält alle auf den Webserver ausgelieferten Anwendungsdateien (PHP, API, Assets, Favicon, Manifest und Service Worker). Nur den Inhalt dieses Verzeichnisses in das Zielverzeichnis `/packliste/` deployen. SQL-Migrationen in `database/`, Tests in `tests/`, Dokumentation und Konfigurationsvorlage im Repository-Root. Eine künftige native Android-App kann separat unter `android/` liegen. Reale `db_config.php` bleibt serverprivat und außerhalb des öffentlich erreichbaren Webroots, sofern möglich.
+- Logo: bereitgestellte SVG-/ICO-Favicons in `web/` und PNG-App-Icons in `web/assets/icons/` verwenden; PWA-Manifest entsprechend verknüpfen. Das Logo ist ein weißer Koffer mit Häkchen auf dunkelpetrolfarbenem Grund (`#14675E`). Favicon und Icons auch beim Betrieb im Unterverzeichnis korrekt laden.
+
 - Schlankes PHP-Backend, PDO/MariaDB, klar getrennte JSON-API und HTML/CSS/JavaScript-Frontend. Keine Pflicht zu Node.js, Docker oder dauerhaft laufenden Prozessen auf dem Produktiv-Webhost. Lokale Entwicklungsabhängigkeiten sind möglich.
 - Installierbare PWA (Manifest, Icons, HTTPS, Start-URL und Scope relativ zum App-Unterverzeichnis). Service-Worker-Scope auf die Anwendung begrenzen. Keine privaten API-Antworten im Service Worker unkontrolliert cachen. Offline-Synchronisierung erst in späterer Phase.
 - Alle Pfade einschließlich API, Assets, Redirects, Cookie-Pfad, Manifest und Service Worker unter einem konfigurierbaren Basispfad. Ohne Hardcoding eines Domainnamens; testbar auch in Unterverzeichnis.
