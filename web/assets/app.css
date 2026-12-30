@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light;
+  font: 100%/1.5 system-ui, sans-serif;
+  color: #162e2b;
+  background: #f1f6f4;
+  --accent: #14675e;
+  --border: #c9d9d4;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.topbar { background: #fff; border-bottom: 1px solid var(--border); }
+.topbar-inner, main { width: min(100% - 2rem, 55rem); margin-inline: auto; }
+.topbar-inner { display: flex; justify-content: space-between; align-items: center; gap: .75rem; min-height: 4.5rem; }
+.brand { display: flex; gap: .65rem; align-items: center; color: inherit; text-decoration: none; font-weight: 750; font-size: 1.2rem; }
+main { padding-block: clamp(1.5rem, 5vw, 3.5rem); }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .85rem; }
+h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: -.025em; }
+.card { background: #fff; border: 1px solid var(--border); border-radius: .85rem; padding: clamp(1rem, 4vw, 1.75rem); margin-block: 0 1rem; }
+.login { max-width: 28rem; margin-inline: auto; }
+.account, .hint, .empty, .metadata { color: #475e58; }
+.account { margin: 0 0 .35rem; }
+.hint { margin: 0; font-size: .9rem; }
+form { display: grid; gap: .85rem; max-width: 30rem; }
+label { display: grid; gap: .3rem; font-weight: 600; }
+input, button { font: inherit; }
+input:not([type=checkbox]) { min-width: 0; width: 100%; padding: .6rem .7rem; border: 1px solid #819893; border-radius: .35rem; }
+.checkbox { display: flex; align-items: center; gap: .6rem; min-height: 44px; font-weight: 400; }
+input[type=checkbox] { width: 1.2rem; height: 1.2rem; margin: 0; flex: none; accent-color: var(--accent); }
+button { min-height: 44px; padding: .45rem .85rem; border-radius: .4rem; border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 650; cursor: pointer; }
+button.secondary { background: #fff; color: var(--accent); }
+button:disabled { opacity: .6; cursor: wait; }
+:focus-visible { outline: 3px solid #955400; outline-offset: 3px; }
+summary { font-weight: 650; cursor: pointer; min-height: 44px; align-content: center; }
+details form { margin-top: .75rem; }
+.feedback { color: #982c22; margin: 0; }
+.feedback:empty, #status:empty { margin: 0; }
+#accounts { list-style: none; padding: 0; margin-block: 0 1.5rem; }
+#accounts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; border-bottom: 1px solid var(--border); padding-block: .65rem; }
+#accounts strong, .metadata { display: block; overflow-wrap: anywhere; }

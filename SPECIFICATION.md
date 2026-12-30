@@ -27,11 +27,11 @@ Eigenständige, deutschsprachige Anwendung als Ersatz für einen nicht mehr gepf
 - Benutzer durch Administrator anlegen/deaktivieren; keine öffentliche Selbstregistrierung in V1.
 - Jede Liste gehört einem Benutzer; kein Zugriff anderer Benutzer ohne künftige ausdrückliche Freigabe. Administratorrolle erlaubt Benutzerverwaltung, nicht automatisch Einsicht in fremde Listen.
 - Einmaliger Login je Browser/Gerät im normalen Gebrauch: langlebige, serverseitig widerrufbare Remember-me-Tokens (Entwurf: max. 180 Tage, Erneuerung bei Nutzung unter einer definierten Ablaufregel), nicht Passwort oder langlebige Sitzung im Browser speichern. Logout widerruft den Token; Passwortänderung und Deaktivierung widerrufen alle Anmeldungen. Nach Ablauf/Browser-Datenlöschung erneut anmelden.
-- Sicherer initialer Admin-Setup ohne Standardpasswort und ohne öffentlich bleibenden Installer.
+- Sicherer initialer Admin-Setup ohne Standardpasswort und ohne öffentlich bleibenden Installer. Der erste Administrator wird per PHP-CLI eingerichtet. Der Gerätenachweis rotiert beim Aufbau einer neuen Sitzung. Die Frist von 180 Tagen ab Passwortanmeldung bleibt dabei bestehen.
 
 ### Datenaustausch
 - JSON-Import und -Export vollständiger Listen und optional aller eigenen Listen, sowie CSV-Import/Export mit Listen- und Gruppenspalten. Import zeigt Vorschau, meldet Fehler, validiert und importiert atomar; keine stillen Datenverluste oder Überschreiben bestehender Listen (standardmäßig neue Listen).
-- Private Altdaten liegen als PDF-Exporte vor. Die extrahierbare Struktur besteht aus Listentitel, geordneten Gruppen, Artikelname, ganzzahliger Menge. Keine Abhängigkeit von einem PDF-Parser im laufenden Produkt nötig.
+- Die neun vorhandenen Packlisten wurden separat in das dokumentierte JSON-Format konvertiert. Die privaten Dateien bleiben außerhalb des Repositorys und werden in Meilenstein 3 importiert. Für frühere PDF-Exporte ist kein Parser im laufenden Produkt nötig.
 - Reihenfolge der Listen in einem Import und der Gruppen aus dem Import erhalten. Artikel gemäß alphabetischer Regel darstellen, nicht anhand der alten Reihenfolge. Bei Migration den zuverlässig erkennbaren Packstatus übernehmen; wenn er nicht erkennbar ist, offen setzen und darauf hinweisen. Optional alle importierten Häkchen zurücksetzen.
 - Backup und Wiederherstellung über versioniertes JSON; keine Anmeldedaten/Token exportieren.
 

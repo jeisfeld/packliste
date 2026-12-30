@@ -1,15 +1,15 @@
 <?php
 declare(strict_types=1);
 
-// Copy this template to db_config.php OUTSIDE the public webroot.
-// If STRATO does not allow this, use a protected config directory
-// and verify that HTTP access to it is denied.
-// Never commit real values or send them to a code assistant.
+// Kopie als db_config.php außerhalb des DocumentRoot ablegen.
+// PACKLISTE_CONFIG muss auf deren absoluten Pfad zeigen.
 return [
     'host' => 'DATABASE_HOST',
     'port' => 3306,
+    // Optional anstelle von host/port: 'socket' => '/absoluter/pfad/mariadb.sock',
     'database' => 'DATABASE_NAME',
     'username' => 'DATABASE_USER',
     'password' => 'DATABASE_PASSWORD',
-    'charset' => 'utf8mb4',
+    'base_path' => '/packliste/',
+    'local_http' => false, // Nur für den internen PHP-Entwicklungsserver auf Loopback.
 ];
