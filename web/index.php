@@ -28,7 +28,10 @@ try {
   <title>Packliste</title>
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#14675e">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/install.js" defer></script>
   <script src="assets/packing.js" defer></script>
   <script src="assets/app.js" defer></script>
 </head>
@@ -36,9 +39,19 @@ try {
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="./"><img src="favicon.svg" alt="" width="34" height="34">Packliste</a>
-      <button id="logout" class="secondary" type="button" hidden>Abmelden</button>
+      <div class="topbar-actions">
+        <button id="install-app" class="secondary" type="button" hidden>Installieren</button>
+        <button id="logout" class="secondary" type="button" hidden>Abmelden</button>
+      </div>
     </div>
   </header>
+  <dialog id="install-help" aria-labelledby="install-heading">
+    <form method="dialog">
+      <h2 id="install-heading">Packliste installieren</h2>
+      <p>Öffne in Chrome auf Android das Menü ⋮ und wähle <strong>App installieren</strong> oder <strong>Zum Startbildschirm hinzufügen</strong>. Bestätige anschließend die Installation.</p>
+      <button type="submit">Schließen</button>
+    </form>
+  </dialog>
   <main>
     <p id="status" role="status">Packliste wird geladen …</p>
     <noscript><p>Für die Anmeldung muss JavaScript aktiviert sein.</p></noscript>
@@ -83,6 +96,13 @@ try {
         </aside>
         <section id="packing-list" class="card" aria-label="Ausgewählte Packliste"></section>
       </div>
+      <dialog id="item-actions" aria-labelledby="item-actions-heading">
+        <h2 id="item-actions-heading"></h2>
+        <div class="packing-actions"></div>
+        <form method="dialog">
+          <button type="submit" class="secondary">Schließen</button>
+        </form>
+      </dialog>
       <dialog id="packing-editor" aria-labelledby="editor-heading">
         <form method="dialog">
           <h2 id="editor-heading"></h2>

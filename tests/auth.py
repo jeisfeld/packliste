@@ -70,6 +70,12 @@ def run_checks():
     assert b"fetch('api/index.php'" in admin.call("assets/app.js")
     admin.call("favicon.svg")
     admin.call("assets/icons/icon-192.png")
+    manifest = json.loads(admin.call("manifest.webmanifest"))
+    assert manifest["start_url"] == manifest["scope"] == "./"
+    assert manifest["display"] == "standalone"
+    for icon in manifest["icons"]:
+        admin.call(icon["src"])
+    assert b"self.registration.scope" in admin.call("service-worker.js")
     admin.call("../db_config.php", expected=404)
     admin.call("database/001_users.sql", expected=404)
     admin.call("lib/database.php", expected=404)

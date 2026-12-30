@@ -5,6 +5,7 @@ window.packingWorkspace = (() => {
     const listElement = document.querySelector('#packing-lists');
     const detailElement = document.querySelector('#packing-list');
     const status = document.querySelector('#packing-status');
+    const itemActions = document.querySelector('#item-actions');
     const allExports = document.querySelector('#export-all');
     const editor = document.querySelector('#packing-editor');
     const editorForm = editor.querySelector('form');
@@ -22,6 +23,7 @@ window.packingWorkspace = (() => {
     let list = null;
     let mode = 'pack';
     let openOnly = false;
+    let showItemButtons = false;
     let busy = false;
     let editorAction;
     let pendingImport;
@@ -79,6 +81,27 @@ window.packingWorkspace = (() => {
         return data;
     }
 
+    function lastListKey() {
+        return `packliste:last-list:${new URL('./', location.href).pathname}:${owner}`;
+    }
+
+    function lastList() {
+        try {
+            return localStorage.getItem(lastListKey());
+        } catch {
+            return null;
+        }
+    }
+
+    function rememberList(id) {
+        try {
+            if (id) localStorage.setItem(lastListKey(), id);
+            else localStorage.removeItem(lastListKey());
+        } catch {
+            // List selection still works when browser storage is unavailable.
+        }
+    }
+
     async function refresh(id, token) {
         const overview = await request();
         const selected = overview.lists.find(entry => entry.id === id) ?? overview.lists[0];
@@ -93,6 +116,7 @@ window.packingWorkspace = (() => {
                     csrf = refreshed.csrf;
                     lists = refreshed.lists;
                     list = null;
+                    rememberList(null);
                     render();
                 }
                 return;
@@ -102,6 +126,7 @@ window.packingWorkspace = (() => {
         csrf = overview.csrf;
         lists = overview.lists;
         list = current;
+        rememberList(current?.id);
         render();
     }
 
@@ -207,15 +232,90 @@ window.packingWorkspace = (() => {
     }
 
     function editItem(group, item) {
-        const fields = [
-            input('name', 'Name', item?.name, 'text', {maxLength: 255}),
-            input('quantity', 'Menge', item?.quantity ?? 1, 'number'),
-            input('note', 'Notiz (optional)', item?.note, 'textarea', {required: false}),
-        ];
-        if (item) fields.push(input('category', 'Gruppe', group.id, 'select', {choices: list.categories}));
+        const name = input('name', 'Name', item?.name, 'text', {maxLength: 255});
+        const fields = [name];
+        const quantity = input('quantity', 'Menge (optional)', item && item.quantity !== 1 ? item.quantity : '', 'number', {required: false});
+        quantity.querySelector('input').placeholder = '1';
+        const note = input('note', 'Notiz (optional)', item?.note, 'textarea', {required: false});
+        if (item) {
+            fields.push(quantity, note, input('category', 'Gruppe', group.id, 'select', {choices: list.categories}));
+        } else {
+            const extra = element('details');
+            extra.append(element('summary', 'Menge oder Notiz hinzufügen'), quantity, note);
+            fields.push(extra);
+        }
         editDialog(item ? 'Artikel bearbeiten' : 'Artikel hinzufügen', fields,
             {action: item ? 'edit-item' : 'create-item', list: list.id, category: group.id, item: item?.id},
-            {key: item ? `edit-${item.id}` : `add-${group.id}`});
+            {key: item ? `menu-${item.id}` : `add-${group.id}`});
+    }
+
+    function itemMenu(row, group, item) {
+        const deleteItem = () => {
+            if (busy || !window.confirm(`Artikel „${item.name}“ löschen?`)) return;
+            if (itemActions.open) itemActions.close();
+            save({action: 'delete-item', list: list.id, item: item.id},
+                {key: `add-${group.id}`, message: 'Artikel gelöscht.'});
+        };
+        const show = () => {
+            if (busy || itemActions.open) return;
+            itemActions.querySelector('h2').textContent = item.name;
+            itemActions.querySelector('.packing-actions').replaceChildren(
+                button('Bearbeiten', () => {
+                    itemActions.close();
+                    editItem(group, item);
+                }),
+                button('Löschen', deleteItem));
+            itemActions.showModal();
+        };
+        let timer;
+        let start;
+        let openedAt = -Infinity;
+        const cancel = () => {
+            window.clearTimeout(timer);
+            start = null;
+        };
+        row.addEventListener('pointerdown', event => {
+            openedAt = -Infinity;
+            if (busy || !event.isPrimary || event.pointerType !== 'touch' || event.target.closest('button')) return;
+            start = event;
+            timer = window.setTimeout(() => {
+                if (!row.isConnected || busy) return;
+                openedAt = performance.now();
+                show();
+            }, 550);
+        });
+        row.addEventListener('pointermove', event => {
+            if (start && (Math.abs(event.clientX - start.clientX) > 10 || Math.abs(event.clientY - start.clientY) > 10)) cancel();
+        });
+        for (const type of ['pointerup', 'pointercancel', 'pointerleave']) row.addEventListener(type, cancel);
+        row.addEventListener('contextmenu', event => {
+            event.preventDefault();
+            cancel();
+            openedAt = performance.now();
+            show();
+        });
+        row.addEventListener('click', event => {
+            if (event.detail > 0 && performance.now() - openedAt < 1200) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }, true);
+        if (showItemButtons) {
+            const edit = button('✎', () => editItem(group, item),
+                {label: `${item.name} bearbeiten`, key: `menu-${item.id}`});
+            const remove = button('×', deleteItem, {label: `${item.name} löschen`});
+            edit.classList.add('item-menu-trigger');
+            remove.classList.add('item-menu-trigger');
+            edit.title = 'Bearbeiten';
+            remove.title = 'Löschen';
+            const icons = element('div', undefined, 'item-icon-actions');
+            icons.append(edit, remove);
+            return icons;
+        }
+        const trigger = button('⋯', show, {label: `Aktionen für ${item.name}`, key: `menu-${item.id}`});
+        trigger.classList.add('item-menu-trigger');
+        trigger.setAttribute('aria-haspopup', 'dialog');
+        return trigger;
     }
 
     function remove(text, payload, key) {
@@ -273,7 +373,7 @@ window.packingWorkspace = (() => {
             const chooser = button(entry.name, () => select(entry.id, key), {key});
             if (entry.id === list?.id) chooser.setAttribute('aria-current', 'true');
             row.append(chooser, element('small', `${entry.packed} / ${entry.total} gepackt`));
-            if (lists.length > 1) {
+            if (lists.length > 1 && mode === 'edit') {
                 row.append(ordering(row, 'lists', entry.id, index, lists.length, entry.name, {action: 'move-list', list: entry.id}));
             }
             listElement.append(row);
@@ -289,27 +389,34 @@ window.packingWorkspace = (() => {
 
     function renderGroup(group, index) {
         const section = element('section', undefined, 'packing-group');
-        section.append(element('h3', group.name));
+        const header = element('div', undefined, 'packing-group-header');
+        const add = button('+ Artikel', () => editItem(group),
+            {label: `Artikel zu ${group.name} hinzufügen`, key: `add-${group.id}`});
+        header.append(element('h3', group.name), add);
+        section.append(header);
         if (mode === 'edit') {
-            section.append(ordering(section, 'groups', group.id, index, list.categories.length, group.name,
-                {action: 'move-category', list: list.id, category: group.id}));
+            if (list.categories.length > 1) {
+                section.append(ordering(section, 'groups', group.id, index, list.categories.length, group.name,
+                    {action: 'move-category', list: list.id, category: group.id}));
+            }
             section.append(actions(
                 button('Gruppe umbenennen', () => editName('Gruppe umbenennen', group.name,
                     {action: 'rename-category', list: list.id, category: group.id}, {key: `rename-${group.id}`}),
                 {key: `rename-${group.id}`}),
                 button('Gruppe löschen', () => remove(`Gruppe „${group.name}“ mit allen Artikeln löschen?`,
-                    {action: 'delete-category', list: list.id, category: group.id})),
-                button('Artikel hinzufügen', () => editItem(group), {primary: true, key: `add-${group.id}`})));
+                    {action: 'delete-category', list: list.id, category: group.id}))));
         }
         const items = element('ul', undefined, 'packing-items');
         const visible = mode === 'pack' && openOnly ? group.items.filter(item => !item.packed) : group.items;
-        if (visible.length === 0) section.append(element('p', mode === 'pack' && openOnly ? 'Keine offenen Artikel.' : 'Keine Artikel.', 'hint'));
+        if (group.items.length === 0 && (mode === 'edit' || !openOnly)) {
+            section.append(element('p', 'Keine Artikel.', 'hint'));
+        }
         for (const item of visible) {
             const row = element('li', undefined, 'packing-item');
             const title = element('strong', item.name);
-            const quantity = element('span', `× ${item.quantity}`, 'packing-quantity');
+            const content = element('div', undefined, 'packing-item-content');
+            const label = element(mode === 'pack' ? 'label' : 'div', undefined, 'packing-check');
             if (mode === 'pack') {
-                const label = element('label', undefined, 'packing-check');
                 const checkbox = element('input');
                 checkbox.type = 'checkbox';
                 checkbox.checked = item.packed;
@@ -326,18 +433,16 @@ window.packingWorkspace = (() => {
                         checkbox.disabled = false;
                     }
                 });
-                label.append(checkbox, title, quantity);
-                row.append(label);
-            } else {
-                row.append(actions(title, quantity), actions(
-                    button('Bearbeiten', () => editItem(group, item), {label: `${item.name} bearbeiten`, key: `edit-${item.id}`}),
-                    button('Löschen', () => remove(`Artikel „${item.name}“ löschen?`,
-                        {action: 'delete-item', list: list.id, item: item.id}, `add-${group.id}`), {label: `${item.name} löschen`})));
+                label.append(checkbox);
             }
-            if (item.note) row.append(element('p', item.note, 'packing-note'));
+            label.append(title);
+            if (item.quantity > 1) label.append(element('span', `× ${item.quantity}`, 'packing-quantity'));
+            content.append(label);
+            if (item.note) content.append(element('p', item.note, 'packing-note'));
+            row.append(content, itemMenu(row, group, item));
             items.append(row);
         }
-        section.append(items);
+        if (visible.length) section.append(items);
         return section;
     }
 
@@ -354,7 +459,13 @@ window.packingWorkspace = (() => {
         const edit = button('Bearbeiten', () => switchMode('edit'), {key: 'mode-edit'});
         pack.setAttribute('aria-pressed', mode === 'pack');
         edit.setAttribute('aria-pressed', mode === 'edit');
-        detailElement.append(actions(pack, edit, exportMenu(list.id)));
+        const itemTools = button('Artikelaktionen', () => {
+            showItemButtons = !showItemButtons;
+            renderDetail();
+            focus('item-tools');
+        }, {key: 'item-tools'});
+        itemTools.setAttribute('aria-pressed', showItemButtons);
+        detailElement.append(actions(pack, edit, itemTools, exportMenu(list.id)));
         if (mode === 'edit') {
             detailElement.append(actions(
                 button('Liste umbenennen', () => editName('Liste umbenennen', list.name,
@@ -377,7 +488,9 @@ window.packingWorkspace = (() => {
                 renderDetail();
                 focus('filter');
             }, {key: 'filter'});
-            detailElement.append(progress, element('p', label), actions(filter,
+            const progressRow = element('div', undefined, 'packing-progress');
+            progressRow.append(progress, element('span', label));
+            detailElement.append(progressRow, actions(filter,
                 button('Häkchen zurücksetzen', () => {
                     if (window.confirm('Alle Häkchen dieser Liste zurücksetzen?')) {
                         save({action: 'reset-list', list: list.id}, {key: 'reset', message: 'Häkchen zurückgesetzt.'});
@@ -385,20 +498,15 @@ window.packingWorkspace = (() => {
                 }, {disabled: packed === 0, key: 'reset'})));
         }
         if (!list.categories.length) detailElement.append(element('p', 'Diese Liste enthält noch keine Gruppen.', 'hint'));
-        let groupsShown = 0;
-        list.categories.forEach((group, index) => {
-            if (mode === 'pack' && openOnly && group.items.every(item => item.packed)) return;
-            detailElement.append(renderGroup(group, index));
-            groupsShown++;
-        });
-        if (mode === 'pack' && openOnly && list.categories.length && groupsShown === 0) {
+        list.categories.forEach((group, index) => detailElement.append(renderGroup(group, index)));
+        if (mode === 'pack' && openOnly && list.categories.length && list.categories.every(group => group.items.every(item => item.packed))) {
             detailElement.append(element('p', 'Keine offenen Artikel.', 'hint'));
         }
     }
 
     function switchMode(next) {
         mode = next;
-        renderDetail();
+        render();
         focus(`mode-${next}`);
     }
 
@@ -449,7 +557,7 @@ window.packingWorkspace = (() => {
                     if (!more.open || more.children.length > 1) return;
                     const items = element('ul');
                     for (const item of group.items) {
-                        items.append(element('li', `${item.name} × ${item.quantity}${item.packed ? ' · gepackt' : ''}`));
+                        items.append(element('li', `${item.name}${item.quantity > 1 ? ` × ${item.quantity}` : ''}${item.packed ? ' · gepackt' : ''}`));
                     }
                     more.append(items);
                 });
@@ -467,10 +575,14 @@ window.packingWorkspace = (() => {
         confirmImport.hidden = false;
     }
 
+    editorForm.addEventListener('invalid', event => {
+        const details = event.target.closest('details');
+        if (details) details.open = true;
+    }, true);
     editorForm.addEventListener('submit', event => {
         event.preventDefault();
         const fields = Object.fromEntries(new FormData(editorForm));
-        if ('quantity' in fields) fields.quantity = Number(fields.quantity);
+        if ('quantity' in fields) fields.quantity = fields.quantity === '' ? 1 : Number(fields.quantity);
         save({...editorAction.payload, ...fields}, {...editorAction.options, dialog: editor});
     });
     for (const dialog of [editor, importDialog]) {
@@ -536,7 +648,7 @@ window.packingWorkspace = (() => {
             if (owner === username) return;
             this.reset();
             owner = username;
-            select(null);
+            select(lastList());
         },
         reset() {
             generation++;
@@ -547,8 +659,9 @@ window.packingWorkspace = (() => {
             list = null;
             mode = 'pack';
             openOnly = false;
+            showItemButtons = false;
             status.textContent = '';
-            for (const dialog of [editor, importDialog]) if (dialog.open) dialog.close();
+            for (const dialog of [editor, importDialog, itemActions]) if (dialog.open) dialog.close();
             editorFields.replaceChildren();
             editorAction = null;
             importForm.reset();

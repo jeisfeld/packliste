@@ -1,6 +1,6 @@
 # Packliste
 
-Selbst gehostete, deutschsprachige Web-App zum persönlichen Verwalten und Wiederverwenden von Packlisten. Die Meilensteine 1 bis 3 umfassen Anmeldung, Benutzerverwaltung, Listenbearbeitung, Packmodus sowie Import und Export. Die installierbare PWA folgt in Meilenstein 4.
+Selbst gehostete, deutschsprachige Web-App zum persönlichen Verwalten und Wiederverwenden von Packlisten. Die Meilensteine 1 bis 3 umfassen Anmeldung, Benutzerverwaltung, Listenbearbeitung, Packmodus sowie Import und Export. Packliste lässt sich als Web-App installieren und benötigt zum Anzeigen und Ändern der Listen eine Internetverbindung.
 
 - [Projektspezifikation](SPECIFICATION.md)
 - [Entwicklungsanweisungen](AGENTS.md)
@@ -8,9 +8,16 @@ Selbst gehostete, deutschsprachige Web-App zum persönlichen Verwalten und Wiede
 ## Listen und Datenaustausch
 
 - **Neue Liste** legt eine Liste an. Im Modus **Bearbeiten** fügst du Gruppen und Artikel hinzu. Beim Bearbeiten eines Artikels kannst du ihn in eine andere Gruppe verschieben. Listen und Gruppen lassen sich am Griff ziehen oder über die Pfeiltasten in der Oberfläche verschieben. Artikel sortiert der Server alphabetisch nach deutscher Wörterbuchreihenfolge.
+- In jeder Gruppe öffnet **+ Artikel** ein kurzes Formular. **⋯** neben einem Artikel oder langes Drücken öffnet seine Aktionen. Dort kannst du ihn bearbeiten, verschieben oder löschen. Über **Artikelaktionen** blendest du die Symbole zum Bearbeiten und Löschen für alle Artikel ein oder aus. Die Menge bleibt optional. Bei Menge eins erscheint keine Zahl.
 - **Packen** zeigt den Fortschritt und erlaubt das Abhaken. **Nur offene anzeigen** blendet gepackte Artikel aus. **Häkchen zurücksetzen** öffnet alle Artikel der Liste nach einer Bestätigung. **Duplizieren** erstellt eine unabhängige Kopie mit offenen Artikeln.
 - **Importieren** nimmt UTF-8-Dateien in JSON v1 oder im unten dokumentierten CSV-Format an. Für die neun vorhandenen Packlisten die privat aufbewahrte JSON-Datei bzw. jede einzelne JSON-Datei auswählen, die Vorschau prüfen und **Importieren** bestätigen. Ein Import legt neue Listen an. Mit **Alle Artikel offen importieren** bleiben sämtliche Artikel der importierten Listen offen. Je Datei sind bis zu 4 MiB möglich.
 - Über **Liste exportieren** oder **Alle exportieren** kannst du JSON und CSV herunterladen. Verwende JSON als Backup und denselben Importweg zur Wiederherstellung. Eine Wiederherstellung fügt Listen hinzu und ersetzt vorhandene Listen nicht. Falls eine Sicherung größer als 4 MiB wird, exportiere die Listen einzeln für die spätere Wiederherstellung.
+
+Die zuletzt geöffnete Liste wird pro Konto und Browser gespeichert. Wenn sie gelöscht wurde, öffnet sich die erste verfügbare Liste.
+
+### Auf Android installieren
+
+Öffne die HTTPS-Adresse der Packliste in Chrome. Tippe auf **Installieren** in der App oder auf **⋮ → App installieren** bzw. **Zum Startbildschirm hinzufügen** im Browser und bestätige. Danach lässt sich Packliste über das App-Symbol starten. Das Manifest und der Service Worker müssen mit dem restlichen Inhalt von `web/` hochgeladen werden. Die App speichert keine privaten Listen im Service Worker.
 
 ### CSV-Format
 

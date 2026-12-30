@@ -20,7 +20,7 @@ Eigenständige, deutschsprachige Anwendung als Ersatz für einen nicht mehr gepf
 - Umschaltbarer Filter: alle Artikel oder nur offene. Bei ausgeblendeten Artikeln keine Daten löschen; leere Gruppen im Filter optional ausblenden.
 - Fortschritt (Anzahl gepackter Artikel / Anzahl aller Artikel, ggf. je Gruppe).
 - Alle Häkchen einer Liste zurücksetzen, mit Bestätigung; Artikel, Mengen, Gruppen und Sortierung bleiben erhalten.
-- Responsive mobile Bedienung (groß genug für Touch, klare Trennung zwischen Bearbeiten und Packen), Desktop mit effizienter Listenübersicht.
+- Kompakte mobile und Desktop-Ansicht mit Touch-Zielen, Schnellaktionen zum Hinzufügen und Bearbeiten von Artikeln und ausgeblendeter Standardmenge 1. Die zuletzt geöffnete Liste wird pro Konto und Browser wieder geöffnet.
 
 ### Benutzer und Anmeldung
 - Mehrbenutzerfähigkeit von Beginn an; anfangs ein Administrator.
