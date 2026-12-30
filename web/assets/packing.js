@@ -7,6 +7,8 @@ window.packingWorkspace = (() => {
     const status = document.querySelector('#packing-status');
     const itemActions = document.querySelector('#item-actions');
     const allItems = document.querySelector('#all-items');
+    const newList = document.querySelector('#new-list');
+    const startImport = document.querySelector('#import-lists');
     const allExports = document.querySelector('#export-all');
     const editor = document.querySelector('#packing-editor');
     const editorForm = editor.querySelector('form');
@@ -30,6 +32,12 @@ window.packingWorkspace = (() => {
     let busy = false;
     let editorAction;
     let pendingImport;
+
+    function setBusy(value) {
+        busy = value;
+        newList.disabled = value;
+        startImport.disabled = value;
+    }
 
     function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -145,7 +153,7 @@ window.packingWorkspace = (() => {
     async function select(id, key) {
         if (busy) return;
         const token = generation;
-        busy = true;
+        setBusy(true);
         status.textContent = 'Listen werden geladen …';
         try {
             await refresh(id, token);
@@ -160,14 +168,14 @@ window.packingWorkspace = (() => {
         } catch (error) {
             if (token === generation) status.textContent = error.message;
         } finally {
-            if (token === generation) busy = false;
+            if (token === generation) setBusy(false);
         }
     }
 
     async function save(payload, options = {}) {
         if (busy) return false;
         const token = generation;
-        busy = true;
+        setBusy(true);
         const {key, dialog, selectResult = true, message = 'Gespeichert.', edit = false} = options;
         const feedback = dialog?.querySelector('.feedback');
         status.textContent = 'Wird gespeichert …';
@@ -194,7 +202,7 @@ window.packingWorkspace = (() => {
                 }
             }
         } finally {
-            if (token === generation) busy = false;
+            if (token === generation) setBusy(false);
         }
         return saved;
     }
@@ -760,9 +768,9 @@ window.packingWorkspace = (() => {
     }
     allItems.dataset.focus = 'all-items';
     allItems.addEventListener('click', () => select('all', 'all-items'));
-    document.querySelector('#new-list').addEventListener('click', () => editName('Neue Liste', '',
+    newList.addEventListener('click', () => editName('Neue Liste', '',
         {action: 'create-list'}, {edit: true}));
-    document.querySelector('#import-lists').addEventListener('click', () => {
+    startImport.addEventListener('click', () => {
         if (busy) return;
         importForm.reset();
         clearPreview();
@@ -786,7 +794,7 @@ window.packingWorkspace = (() => {
             return;
         }
         const token = generation;
-        busy = true;
+        setBusy(true);
         feedback.textContent = 'Datei wird geprüft …';
         try {
             let content;
@@ -804,7 +812,7 @@ window.packingWorkspace = (() => {
         } catch (error) {
             if (token === generation) feedback.textContent = error.message;
         } finally {
-            if (token === generation) busy = false;
+            if (token === generation) setBusy(false);
         }
     });
     confirmImport.addEventListener('click', () => {
@@ -824,7 +832,7 @@ window.packingWorkspace = (() => {
         reset() {
             generation++;
             owner = null;
-            busy = false;
+            setBusy(false);
             csrf = '';
             lists = [];
             list = null;
