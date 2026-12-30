@@ -41,6 +41,16 @@ try {
   <main>
     <p id="status" role="status">Packliste wird geladen …</p>
     <noscript><p>Für die Anmeldung muss JavaScript aktiviert sein.</p></noscript>
+    <section id="setup" class="card login" hidden>
+      <h1 tabindex="-1">Administratorkonto einrichten</h1>
+      <form method="post">
+        <label>Einrichtungscode<input type="password" name="code" autocomplete="off" required></label>
+        <label>Benutzername<input name="username" autocomplete="username" autocapitalize="none" required></label>
+        <label>Passwort<input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+        <button type="submit">Administratorkonto anlegen</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+    </section>
     <section id="login" class="card login" hidden>
       <h1 tabindex="-1">Anmelden</h1>
       <form method="post">

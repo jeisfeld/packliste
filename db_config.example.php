@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 // Kopie als db_config.php außerhalb des DocumentRoot ablegen.
-// PACKLISTE_CONFIG muss auf deren absoluten Pfad zeigen.
+// PACKLISTE_CONFIG kann auf deren absoluten Pfad zeigen.
+// Alternative für Shared Hosting: web/private/db_config.php nach Prüfung des HTTP-Zugriffsschutzes.
 return [
     'host' => 'DATABASE_HOST',
     'port' => 3306,

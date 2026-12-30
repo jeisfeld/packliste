@@ -10,11 +10,7 @@ try {
         throw new RuntimeException('Aufruf: php bin/setup.php migrate | php bin/setup.php admin BENUTZER (Passwort per stdin)');
     }
     $db = connect(configuration());
-    $lock = 'packliste:' . hash('sha1', $db->query('SELECT DATABASE()')->fetchColumn());
-    if ((int) query($db, 'SELECT GET_LOCK(?, 10)', [$lock])->fetchColumn() !== 1) {
-        throw new RuntimeException('Einrichtung läuft bereits.');
-    }
-    try {
+    firstAdminLock($db, function () use ($db, $command, $argv): void {
         if ($command === 'migrate') {
             $db->exec('CREATE TABLE IF NOT EXISTS schema_migrations (
                 version VARCHAR(100) PRIMARY KEY,
@@ -37,16 +33,17 @@ try {
                 echo "$version angewendet\n";
             }
         } else {
-            if ($db->query('SELECT 1 FROM users LIMIT 1')->fetchColumn() !== false) {
+            if (hasAccounts($db)) {
                 throw new RuntimeException('Die Ersteinrichtung ist bereits abgeschlossen.');
             }
             $password = fgets(STDIN, 256);
-            createAccount($db, $argv[2], $password === false ? null : rtrim($password, "\r\n"), 'admin');
+            transaction($db, function () use ($db, $argv, $password): void {
+                createAccount($db, $argv[2], $password === false ? null : rtrim($password, "\r\n"), 'admin');
+                $db->exec('DELETE FROM admin_setup WHERE id = 1');
+            });
             echo "Administratorkonto angelegt.\n";
         }
-    } finally {
-        query($db, 'SELECT RELEASE_LOCK(?)', [$lock]);
-    }
+    });
 } catch (Throwable $error) {
     fwrite(STDERR, ($error instanceof PDOException ? 'Datenbankfehler (SQLSTATE ' . $error->getCode() . ')' : $error->getMessage()) . "\n");
     exit(1);

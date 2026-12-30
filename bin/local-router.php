@@ -13,7 +13,7 @@ if (str_starts_with($path, '/packliste/') && !str_contains($path, "\0")) {
     $file = realpath($web . '/' . substr($path, strlen('/packliste/')));
     if ($file !== false && is_file($file) && str_starts_with($file, $web . '/')) {
         $relative = substr($file, strlen($web) + 1);
-        if (!str_starts_with($relative, 'lib/') && !preg_match('~(?:^|/)\.~', $relative)) {
+        if (!str_starts_with($relative, 'lib/') && !str_starts_with($relative, 'private/') && !preg_match('~(?:^|/)\.~', $relative)) {
             return false;
         }
     }

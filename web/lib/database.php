@@ -4,6 +4,13 @@ declare(strict_types=1);
 function configuration(): array
 {
     $path = getenv('PACKLISTE_CONFIG') ?: ($_SERVER['PACKLISTE_CONFIG'] ?? '');
+    if ($path === '') {
+        $fallback = dirname(__DIR__) . '/private/db_config.php';
+        if (realpath($fallback) !== $fallback || !is_readable($fallback)) {
+            throw new RuntimeException('Private db_config.php fehlt oder ist nicht lesbar.');
+        }
+        return readConfiguration($fallback);
+    }
     $resolved = str_starts_with($path, '/') ? realpath($path) : false;
     if ($resolved === false || !is_readable($resolved)) {
         throw new RuntimeException('PACKLISTE_CONFIG muss auf eine lesbare private PHP-Datei zeigen.');
@@ -23,7 +30,12 @@ function configuration(): array
         }
     }
 
-    $config = require $resolved;
+    return readConfiguration($resolved);
+}
+
+function readConfiguration(string $path): array
+{
+    $config = require $path;
     if (!is_array($config)) {
         throw new RuntimeException('Ungültige Konfiguration.');
     }

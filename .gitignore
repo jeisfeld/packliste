@@ -10,6 +10,9 @@ config/config.php
 
 # Private data / backups
 /private/
+/web/private/*
+!/web/private/.htaccess
+!/web/private/access-check.txt
 /imports/
 /exports/
 /backups/

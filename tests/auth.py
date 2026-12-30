@@ -2,10 +2,12 @@
 import http.cookiejar
 import json
 import os
+import shutil
 from pathlib import Path
 import socket
 import subprocess
 import tempfile
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -139,18 +141,89 @@ def run_checks():
     assert member.state()["user"] is None
 
 
+def execute_sql(sql):
+    # Use PDO's batch mode to execute the files as SQL imports.
+    return subprocess.check_output(
+        ["php", "-r", """
+        require 'web/lib/database.php';
+        $db = connect(configuration());
+        $db->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
+        $result = $db->query(stream_get_contents(STDIN));
+        do {
+            if ($result->columnCount() !== 0) {
+                echo $result->fetchColumn();
+            }
+        } while ($result->nextRowset());
+        """],
+        cwd=PROJECT, env=ENV,
+        input=sql.encode(),
+    ).decode()
+
+
+def import_sql(name, code=None):
+    sql = (PROJECT / "database/shared-hosting" / name).read_text()
+    if code is not None:
+        sql = sql.replace("'HIER_CODE_EINTRAGEN'", f"'{code}'")
+    return execute_sql(sql)
+
+def run_setup_checks(code, replaced_code):
+    browser = Browser()
+    assert browser.state()["setupAvailable"] is True
+    browser.action("setup-admin", 403, csrf=False, code=code, username="admin_test", password=ADMIN_PASSWORD)
+    browser.action("setup-admin", 403, code=replaced_code, username="admin_test", password=ADMIN_PASSWORD)
+    browser.action("setup-admin", 403, code=code.lower(), username="admin_test", password=ADMIN_PASSWORD)
+    browser.action("setup-admin", 422, code=code, username="admin_test", password="kurz")
+    browser.action("setup-admin", 201, code=code, username="admin_test", password=ADMIN_PASSWORD)
+    assert browser.state()["setupAvailable"] is False
+    browser.action("setup-admin", 409, code=code, username="second_admin", password=ADMIN_PASSWORD)
+    import_sql("02-admin-code.sql", replaced_code)
+    assert execute_sql("SELECT COUNT(*) FROM admin_setup") == "0"
+    browser.call("private/access-check.txt", expected=404)
+    browser.call("private/db_config.php", expected=404)
+
+
 def main():
     php = ["php", str(PROJECT / "bin/setup.php")]
-    subprocess.run([*php, "migrate"], env=ENV, check=True)
-    subprocess.run([*php, "migrate"], env=ENV, check=True)
-    subprocess.run([*php, "admin", "admin_test"], input=ADMIN_PASSWORD + "\n", text=True, env=ENV, check=True)
-    duplicate = subprocess.run([*php, "admin", "kein_admin"], input=ADMIN_PASSWORD + "\n", text=True,
-                               env=ENV, check=False, capture_output=True)
-    assert duplicate.returncode == 1 and "bereits abgeschlossen" in duplicate.stderr
+    shared_hosting = sys.argv[1:] == ["--shared-hosting"]
+    if shared_hosting:
+        generated = subprocess.check_output(["php", str(PROJECT / "bin/build-install-sql.php")])
+        assert generated == (PROJECT / "database/shared-hosting/01-schema.sql").read_bytes()
+        import_sql("01-schema.sql")
+        import_sql("01-schema.sql")
+        assert subprocess.check_output([*php, "migrate"], env=ENV) == b""
+        import_sql("02-admin-code.sql")
+        assert execute_sql("SELECT COUNT(*) FROM admin_setup") == "0"
+        replaced_code = "Aa01" * 6
+        code = "Bb02" * 6
+        import_sql("02-admin-code.sql", replaced_code)
+        import_sql("02-admin-code.sql", code)
+        lifetime = execute_sql("SELECT TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) FROM admin_setup")
+        assert 86390 <= int(lifetime) <= 86400
+    else:
+        subprocess.run([*php, "migrate"], env=ENV, check=True)
+        subprocess.run([*php, "migrate"], env=ENV, check=True)
+        subprocess.run([*php, "admin", "admin_test"], input=ADMIN_PASSWORD + "\n", text=True, env=ENV, check=True)
+        duplicate = subprocess.run([*php, "admin", "kein_admin"], input=ADMIN_PASSWORD + "\n", text=True,
+                                   env=ENV, check=False, capture_output=True)
+        assert duplicate.returncode == 1 and "bereits abgeschlossen" in duplicate.stderr
     with tempfile.TemporaryDirectory(prefix="packliste-test-") as directory:
         root = Path(directory) / "public"
         root.mkdir()
-        (root / "packliste").symlink_to(PROJECT / "web", target_is_directory=True)
+        if shared_hosting:
+            staging = Path(directory) / "staging"
+            (staging / "bin").mkdir(parents=True)
+            router = staging / "bin/local-router.php"
+            shutil.copyfile(PROJECT / "bin/local-router.php", router)
+            shutil.copytree(PROJECT / "web", staging / "web",
+                            ignore=lambda directory, names: set(names) - {".htaccess", "access-check.txt"}
+                            if Path(directory).name == "private" else set())
+            shutil.copyfile(ENV["PACKLISTE_CONFIG"], staging / "web/private/db_config.php")
+            (root / "packliste").symlink_to(staging / "web", target_is_directory=True)
+            server_env = {key: value for key, value in ENV.items() if key != "PACKLISTE_CONFIG"}
+        else:
+            router = PROJECT / "bin/local-router.php"
+            (root / "packliste").symlink_to(PROJECT / "web", target_is_directory=True)
+            server_env = ENV
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -159,8 +232,8 @@ def main():
         with (Path(directory) / "http.log").open("w+") as log:
             server = subprocess.Popen(
                 ["php", "-d", f"session.save_path={directory}", "-S", f"127.0.0.1:{port}",
-                 "-t", str(root), str(PROJECT / "bin/local-router.php")],
-                env=ENV, stdout=log, stderr=log,
+                 "-t", str(root), str(router)],
+                env=server_env, stdout=log, stderr=log,
             )
             try:
                 for _ in range(50):
@@ -169,6 +242,8 @@ def main():
                             break
                     except OSError:
                         time.sleep(.05)
+                if shared_hosting:
+                    run_setup_checks(code, replaced_code)
                 run_checks()
             except Exception:
                 log.seek(0)

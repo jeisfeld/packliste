@@ -27,7 +27,7 @@ Eigenständige, deutschsprachige Anwendung als Ersatz für einen nicht mehr gepf
 - Benutzer durch Administrator anlegen/deaktivieren; keine öffentliche Selbstregistrierung in V1.
 - Jede Liste gehört einem Benutzer; kein Zugriff anderer Benutzer ohne künftige ausdrückliche Freigabe. Administratorrolle erlaubt Benutzerverwaltung, nicht automatisch Einsicht in fremde Listen.
 - Einmaliger Login je Browser/Gerät im normalen Gebrauch: langlebige, serverseitig widerrufbare Remember-me-Tokens (Entwurf: max. 180 Tage, Erneuerung bei Nutzung unter einer definierten Ablaufregel), nicht Passwort oder langlebige Sitzung im Browser speichern. Logout widerruft den Token; Passwortänderung und Deaktivierung widerrufen alle Anmeldungen. Nach Ablauf/Browser-Datenlöschung erneut anmelden.
-- Sicherer initialer Admin-Setup ohne Standardpasswort und ohne öffentlich bleibenden Installer. Der erste Administrator wird per PHP-CLI eingerichtet. Der Gerätenachweis rotiert beim Aufbau einer neuen Sitzung. Die Frist von 180 Tagen ab Passwortanmeldung bleibt dabei bestehen.
+- Sicherer initialer Admin-Setup ohne Standardpasswort und ohne öffentlich bleibenden Installer. Der erste Administrator wird per PHP-CLI oder mit einem einmaligen, 24 Stunden gültigen SQL-Einrichtungscode im Browser eingerichtet. Der Gerätenachweis rotiert beim Aufbau einer neuen Sitzung. Die Frist von 180 Tagen ab Passwortanmeldung bleibt dabei bestehen.
 
 ### Datenaustausch
 - JSON-Import und -Export vollständiger Listen und optional aller eigenen Listen, sowie CSV-Import/Export mit Listen- und Gruppenspalten. Import zeigt Vorschau, meldet Fehler, validiert und importiert atomar; keine stillen Datenverluste oder Überschreiben bestehender Listen (standardmäßig neue Listen).

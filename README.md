@@ -51,17 +51,21 @@ php -l db_config.example.php
 PACKLISTE_TEST_CONFIG=/absoluter/privater/testpfad/db_config.php python3 tests/auth.py
 ```
 
-Der Test prüft wiederholte Migration, einmaliges Admin-Setup, Anmeldebegrenzung, CSRF, Benutzerrollen, Sitzungswechsel, Tokenrotation und Widerruf sowie die Routen und Assets unter `/packliste/`.
+Der Test prüft wiederholte Migration, einmaliges Admin-Setup, Anmeldebegrenzung, CSRF, Benutzerrollen, Sitzungswechsel, Tokenrotation und Widerruf sowie die Routen und Assets unter `/packliste/`. Der zusätzliche Modus `python3 tests/auth.py --shared-hosting` prüft mit einer weiteren leeren Testdatenbank den SQL-Import, den einmaligen Einrichtungscode und die private Konfiguration im kopierten Web-Verzeichnis.
 
-## STRATO-Installation vorbereiten
+## STRATO-Installation per SQL und Dateiupload
 
-Ziel ist `https://jeisfeld.de/packliste/`. Vor dem ersten Deployment im konkreten Tarif PHP-CLI/SSH, PDO MySQL, die MariaDB-Version, absolute private Pfade, PHP-Sitzungsspeicher sowie PHP-Ausführung der tatsächlich verwendeten Webserver-Konfiguration prüfen.
+Ziel ist `https://jeisfeld.de/packliste/`. Für diesen Weg genügen die SQL-Oberfläche des Hosters (z. B. phpMyAdmin), ein Dateiupload und der Browser. Voraussetzungen sind HTTPS, PHP mit PDO MySQL, MariaDB und Apache-Zugriffsschutz für das private Verzeichnis.
 
-1. Eine eigene MariaDB-Datenbank bereitstellen. Falls der Tarif getrennte Konten zulässt, die im lokalen Ablauf beschriebene Trennung und die eingeschränkten Laufzeitrechte übernehmen. Die private `db_config.php` mit `base_path` gleich `/packliste/` und `local_http` gleich `false` außerhalb des DocumentRoot speichern.
-2. Migrationen und einmaliges Admin-Setup per PHP-CLI wie oben ausführen. Dafür das Repository oder die benötigten Skripte und Migrationen in einem privaten Verzeichnis bereithalten. Falls im Tarif keine PHP-CLI verfügbar ist, vor dem Deployment einen separaten Administrationsweg für Migration und Einrichtung klären.
-3. Ausschließlich den **Inhalt von `web/`** in das Web-Zielverzeichnis `packliste/` kopieren. Es muss `packliste/index.php` entstehen. Das mitgelieferte `.htaccess` setzt den Verzeichnisindex und deaktiviert Verzeichnisauflistungen. `lib/.htaccess` sperrt direkte HTTP-Zugriffe auf Bibliotheken. Im Tarif die Unterstützung dieser Direktiven prüfen.
-4. Dem PHP-Webprozess `PACKLISTE_CONFIG` mit dem absoluten privaten Pfad bereitstellen. Bei unterstütztem Apache-`SetEnv` kann dafür serverlokal in `packliste/.htaccess` beispielsweise `SetEnv PACKLISTE_CONFIG /absoluter/privater/pfad/db_config.php` ergänzt werden. Prüfen, ob PHP den Wert erhält und die Datei lesen darf. Die Zugangsdaten selbst gehören nur in die private Datei.
-5. In einer getrennten Staging-Installation mit HTTPS prüfen, dass Login und relative Assets unter dem Unterverzeichnis funktionieren, unverschlüsseltes HTTP abgewiesen oder vom Webserver auf HTTPS umgeleitet wird und Sitzungs- und Geräte-Cookies `Secure`, `HttpOnly`, `SameSite=Lax` und den App-Pfad tragen. Private Konfiguration, SQL-Dateien, Bibliotheken und Tests müssen von außen unzugänglich sein. Die übrigen Seiten derselben Domain müssen vertrauenswürdig sein. Eine URL unter derselben Domain teilt ihren Origin mit der App.
+1. In der **leeren Packliste-Datenbank** [01-schema.sql](database/shared-hosting/01-schema.sql) importieren. Die Datei enthält das Schema und die Einträge für die Migrationshistorie.
+2. Den Inhalt von `web/`, einschließlich der versteckten `.htaccess`-Dateien, in das Serververzeichnis `packliste/` kopieren. Die `db_config.php` zunächst zurückhalten. Den HTTP-Zugriff auf `https://jeisfeld.de/packliste/private/access-check.txt` prüfen. Nur wenn der Server den Zugriff mit HTTP 403 oder 404 abweist, die Konfiguration in dieses Verzeichnis hochladen. Bei HTTP 200 zuerst den Zugriffsschutz korrigieren.
+3. Die private `db_config.php` anhand der [Vorlage](db_config.example.php) konfigurieren, insbesondere mit `base_path` gleich `/packliste/` und `local_http` gleich `false`. Ohne `PACKLISTE_CONFIG` liest die App `private/db_config.php` relativ zu ihrem Installationsverzeichnis. Wenn eine Datei außerhalb des DocumentRoot möglich ist, kann wie bisher `PACKLISTE_CONFIG` auf deren absoluten Pfad gesetzt werden. Der explizite Pfad hat Vorrang. Wenn der Tarif getrennte DB-Konten zulässt, dem Laufzeitkonto nur `SELECT, INSERT, UPDATE, DELETE` auf dieser Datenbank geben.
+4. Mit einem Passwortgenerator einen zufälligen Code aus **24 Buchstaben und Ziffern** erzeugen. In [02-admin-code.sql](database/shared-hosting/02-admin-code.sql) den Platzhalter `HIER_CODE_EINTRAGEN` durch den eigenen Code ersetzen, die einfachen Anführungszeichen stehen lassen und das einzelne SQL-Statement ausführen. Die App über HTTPS öffnen und im Formular **Administratorkonto einrichten** genau denselben Code eingeben. Groß- und Kleinschreibung beachten. Der Code gilt 24 Stunden und wird beim Anlegen des Kontos verbraucht. Solange noch kein Konto existiert, ersetzt ein weiterer Lauf mit einem neu erzeugten Code den bisherigen.
+5. Über HTTPS Anmeldung, Styles und Favicon unter `/packliste/` prüfen. SQL-Dateien, Tests, CLI-Werkzeuge und das Git-Verzeichnis bleiben außerhalb des Uploads.
+
+Hat die Datenbank bereits ein Schema mit Migrationshistorie, zuerst ein Backup erstellen und nur die fehlenden Migrationen einspielen. Bei einer Installation des vorherigen Meilensteins kann die idempotente `01-schema.sql` die fehlende Tabelle für das Admin-Setup und deren Historieneintrag ergänzen. Das vorhandene Administratorkonto bleibt gültig.
+
+Die SQL-Sammlung lässt sich nach neuen Migrationen mit `php bin/build-install-sql.php > database/shared-hosting/01-schema.sql` regenerieren.
 
 ### Anmeldung und Kontoverwaltung
 

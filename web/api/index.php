@@ -18,6 +18,7 @@ try {
         $response = ['csrf' => $_SESSION['csrf'], 'user' => $user === null ? null : [
             'username' => $user['username'], 'role' => $user['role'],
         ]];
+        $response['setupAvailable'] = $user === null && setupAvailable($db);
         if (($user['role'] ?? '') === 'admin') {
             $response['accounts'] = $db->query('SELECT username, role, active FROM users ORDER BY username')->fetchAll();
         }
@@ -45,6 +46,10 @@ try {
     }
     $user = currentUser($db);
     $action = $data['action'] ?? null;
+    if ($action === 'setup-admin') {
+        redeemAdminCode($db, $data);
+        jsonResponse(['ok' => true], 201);
+    }
     if ($action === 'login') {
         if ($user !== null) {
             throw new RequestError('Du bist bereits angemeldet.', 409);

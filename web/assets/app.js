@@ -1,5 +1,6 @@
 'use strict';
 
+const setup = document.querySelector('#setup');
 const login = document.querySelector('#login');
 const workspace = document.querySelector('#workspace');
 const statusMessage = document.querySelector('#status');
@@ -29,7 +30,8 @@ async function request(payload) {
 async function update(message = '', focus = false) {
     const state = await request();
     csrf = state.csrf;
-    login.hidden = state.user !== null;
+    setup.hidden = !state.setupAvailable;
+    login.hidden = state.user !== null || state.setupAvailable;
     workspace.hidden = state.user === null;
     logout.hidden = state.user === null;
     admin.hidden = state.user?.role !== 'admin';
@@ -73,7 +75,7 @@ async function update(message = '', focus = false) {
         accountList.append(row);
     }
     statusMessage.textContent = message;
-    if (focus) (state.user ? workspace : login).querySelector('h1').focus();
+    if (focus) (state.user ? workspace : state.setupAvailable ? setup : login).querySelector('h1').focus();
 }
 
 function bindForm(selector, action, message, focus = false) {
@@ -99,6 +101,7 @@ function bindForm(selector, action, message, focus = false) {
     });
 }
 
+bindForm('#setup form', 'setup-admin', 'Administratorkonto angelegt. Du kannst dich jetzt anmelden.', true);
 bindForm('#login form', 'login', '', true);
 bindForm('#password-form', 'change-password', 'Passwort geändert. Bitte melde dich erneut an.', true);
 bindForm('#create-form', 'create-account', 'Konto angelegt.');
