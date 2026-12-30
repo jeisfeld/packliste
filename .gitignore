@@ -1,4 +1,6 @@
 # Local and production secrets
+# Never commit credentials, including in subdirectories.
+db_config.php
 .env
 .env.*
 !.env.example
