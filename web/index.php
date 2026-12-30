@@ -42,6 +42,7 @@ try {
       <details id="main-menu" hidden>
         <summary aria-label="Hauptmenü" title="Hauptmenü">☰</summary>
         <div class="main-menu-panel">
+          <button type="button" id="open-overview" hidden>Meine Packlisten</button>
           <button type="button" id="import-lists" hidden>Importieren</button>
           <button type="button" id="duplicate-report" hidden>Dubletten finden</button>
           <button type="button" id="open-admin" hidden>Benutzerverwaltung</button>
@@ -83,26 +84,25 @@ try {
       </form>
     </section>
     <div id="workspace" hidden>
-      <p class="account" id="identity"></p>
-      <h1 tabindex="-1">Meine Packlisten</h1>
       <p id="packing-status" role="status" aria-live="polite"></p>
-      <div class="packing-layout">
-        <aside class="card packing-sidebar" aria-label="Listenübersicht">
+      <section id="packing-overview" class="card" aria-labelledby="overview-heading">
+        <p class="account" id="identity"></p>
+        <h1 id="overview-heading" tabindex="-1">Meine Packlisten</h1>
+        <div class="packing-actions">
+          <button type="button" id="new-list">Neue Liste</button>
+        </div>
+        <button type="button" class="secondary" id="all-items">Alle Artikel</button>
+        <p id="no-packing-lists" class="hint" hidden>Erstelle eine Liste oder importiere eine vorhandene Datei über das Hauptmenü.</p>
+        <ul id="packing-lists"></ul>
+        <details id="export-all" hidden>
+          <summary>Alle exportieren</summary>
           <div class="packing-actions">
-            <button type="button" id="new-list">Neue Liste</button>
+            <button type="button" class="secondary" data-export="json">JSON</button>
+            <button type="button" class="secondary" data-export="csv">CSV</button>
           </div>
-          <button type="button" class="secondary" id="all-items">Alle Artikel</button>
-          <ul id="packing-lists"></ul>
-          <details id="export-all" hidden>
-            <summary>Alle exportieren</summary>
-            <div class="packing-actions">
-              <button type="button" class="secondary" data-export="json">JSON</button>
-              <button type="button" class="secondary" data-export="csv">CSV</button>
-            </div>
-          </details>
-        </aside>
-        <section id="packing-list" class="card" aria-label="Ausgewählte Packliste"></section>
-      </div>
+        </details>
+      </section>
+      <section id="packing-list" class="card" aria-labelledby="list-heading" hidden></section>
       <dialog id="item-actions" aria-labelledby="item-actions-heading">
         <h2 id="item-actions-heading"></h2>
         <div class="packing-actions"></div>

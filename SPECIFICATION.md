@@ -19,10 +19,10 @@ Eigenständige, deutschsprachige Anwendung als Ersatz für einen nicht mehr gepf
 
 ### Packmodus
 - Artikel mit einem Klick/Tap abhaken oder wieder öffnen.
-- Umschaltbarer Filter: alle Artikel oder nur offene. Bei ausgeblendeten Artikeln keine Daten löschen; leere Gruppen im Filter optional ausblenden.
+- Umschaltbarer Filter: alle Artikel oder nur offene. Bei ausgeblendeten Artikeln keine Daten löschen. Gruppen ohne offene Artikel sind im Filter ausgeblendet.
 - Fortschritt für die Liste und Anzahl offener Artikel je Gruppe. Gruppen können unabhängig ein- und ausgeklappt werden.
 - Alle Häkchen einer Liste zurücksetzen, mit Bestätigung; Artikel, Mengen, Gruppen und Sortierung bleiben erhalten.
-- Kompakte mobile und Desktop-Ansicht mit Touch-Zielen, Schnellaktionen zum Hinzufügen und Bearbeiten von Artikeln und ausgeblendeter Standardmenge 1. Die zuletzt geöffnete Liste wird pro Konto und Browser wieder geöffnet.
+- Kompakte mobile und Desktop-Ansicht mit Touch-Zielen, Schnellaktionen zum Hinzufügen und Bearbeiten von Artikeln und ausgeblendeter Standardmenge 1. Die gewählte Liste füllt den Arbeitsbereich. Die Übersicht ist über das Hauptmenü erreichbar. Die zuletzt geöffnete Ansicht wird pro Konto und Browser wieder geöffnet.
 
 ### Benutzer und Anmeldung
 - Mehrbenutzerfähigkeit von Beginn an; anfangs ein Administrator.

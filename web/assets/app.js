@@ -74,7 +74,7 @@ async function update(message = '', focus = false) {
     workspace.hidden = state.user === null;
     logout.hidden = state.user === null;
     adminOpen.hidden = state.user?.role !== 'admin';
-    for (const id of ['open-password', 'import-lists', 'duplicate-report']) {
+    for (const id of ['open-overview', 'open-password', 'import-lists', 'duplicate-report']) {
         document.querySelector(`#${id}`).hidden = state.user === null;
     }
     if (!state.user && passwordDialog.open) passwordDialog.close();
@@ -120,12 +120,12 @@ async function update(message = '', focus = false) {
         accountList.append(row);
     }
     if (state.user) {
-        window.packingWorkspace.open(state.user.username);
+        window.packingWorkspace.open(state.user.username, focus);
     } else {
         window.packingWorkspace.reset();
     }
     statusMessage.textContent = message;
-    if (focus) (state.user ? workspace : state.setupAvailable ? setup : login).querySelector('h1').focus();
+    if (focus && !state.user) (state.setupAvailable ? setup : login).querySelector('h1').focus();
 }
 
 function bindForm(selector, action, message, focus = false) {

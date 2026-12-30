@@ -2,6 +2,11 @@
 
 window.packingWorkspace = (() => {
     const endpoint = 'api/lists.php';
+    const overviewId = 'overview';
+    const overviewElement = document.querySelector('#packing-overview');
+    const overviewHeading = document.querySelector('#overview-heading');
+    const emptyOverview = document.querySelector('#no-packing-lists');
+    const openOverview = document.querySelector('#open-overview');
     const listElement = document.querySelector('#packing-lists');
     const detailElement = document.querySelector('#packing-list');
     const status = document.querySelector('#packing-status');
@@ -35,6 +40,7 @@ window.packingWorkspace = (() => {
 
     function setBusy(value) {
         busy = value;
+        openOverview.disabled = value;
         newList.disabled = value;
         startImport.disabled = value;
     }
@@ -93,22 +99,21 @@ window.packingWorkspace = (() => {
         return data;
     }
 
-    function lastListKey() {
+    function lastViewKey() {
         return `packliste:last-list:${new URL('./', location.href).pathname}:${owner}`;
     }
 
-    function lastList() {
+    function lastView() {
         try {
-            return localStorage.getItem(lastListKey());
+            return localStorage.getItem(lastViewKey());
         } catch {
             return null;
         }
     }
 
-    function rememberList(id) {
+    function rememberView(id) {
         try {
-            if (id) localStorage.setItem(lastListKey(), id);
-            else localStorage.removeItem(lastListKey());
+            localStorage.setItem(lastViewKey(), id ?? overviewId);
         } catch {
             // List selection still works when browser storage is unavailable.
         }
@@ -116,7 +121,7 @@ window.packingWorkspace = (() => {
 
     async function refresh(id, token) {
         const overview = await request();
-        const selected = id === 'all' ? {id} : overview.lists.find(entry => entry.id === id) ?? overview.lists[0];
+        const selected = id === 'all' ? {id} : overview.lists.find(entry => entry.id === id);
         let current = null;
         if (selected) {
             try {
@@ -128,7 +133,7 @@ window.packingWorkspace = (() => {
                     csrf = refreshed.csrf;
                     lists = refreshed.lists;
                     list = null;
-                    rememberList(null);
+                    rememberView(null);
                     render();
                 }
                 return;
@@ -138,19 +143,23 @@ window.packingWorkspace = (() => {
         csrf = overview.csrf;
         lists = overview.lists;
         list = current;
-        rememberList(current?.id);
+        rememberView(current?.id);
         render();
+    }
+
+    function currentHeading() {
+        return list ? detailElement.querySelector('h1') : overviewHeading;
     }
 
     function focus(key) {
         const controls = Array.from(document.querySelectorAll('[data-focus]'));
         const counterpart = key?.replace(/^(up|down)-/, direction => direction === 'up-' ? 'down-' : 'up-');
-        const find = value => controls.find(node => node.dataset.focus === value && !node.disabled);
+        const find = value => controls.find(node => node.dataset.focus === value && !node.disabled && !node.closest('[hidden]'));
         const control = find(key) ?? find(counterpart);
-        (control ?? detailElement.querySelector('h2'))?.focus({preventScroll: true});
+        (control ?? currentHeading())?.focus({preventScroll: true});
     }
 
-    async function select(id, key) {
+    async function select(id, focusHeading = true) {
         if (busy) return;
         const token = generation;
         setBusy(true);
@@ -159,11 +168,7 @@ window.packingWorkspace = (() => {
             await refresh(id, token);
             if (token === generation) {
                 status.textContent = '';
-                if (key && window.matchMedia('(max-width: 47.99rem)').matches) {
-                    detailElement.querySelector('h2')?.focus();
-                } else if (key) {
-                    focus(key);
-                }
+                if (focusHeading) currentHeading()?.focus();
             }
         } catch (error) {
             if (token === generation) status.textContent = error.message;
@@ -191,7 +196,8 @@ window.packingWorkspace = (() => {
             await refresh(id, token);
             if (token === generation) {
                 status.textContent = message;
-                focus(key);
+                if (edit || payload.action === 'import' || payload.action === 'delete-list') currentHeading()?.focus();
+                else focus(key);
             }
         } catch (error) {
             if (token === generation) {
@@ -601,17 +607,14 @@ window.packingWorkspace = (() => {
             button('↓', () => move('down', `down-${id}`), {label: `${name} nach unten`, key: `down-${id}`, disabled: index === length - 1}));
     }
 
-    function renderSidebar() {
+    function renderOverview() {
         listElement.replaceChildren();
         allExports.hidden = lists.length === 0;
-        if (list?.id === 'all') allItems.setAttribute('aria-current', 'true');
-        else allItems.removeAttribute('aria-current');
+        emptyOverview.hidden = lists.length > 0;
         for (const [index, entry] of lists.entries()) {
             const row = element('li', undefined, 'packing-list-entry');
-            const key = `list-${entry.id}`;
-            const chooser = button(entry.name, () => select(entry.id, key), {key});
+            const chooser = button(entry.name, () => select(entry.id));
             chooser.title = entry.name;
-            if (entry.id === list?.id) chooser.setAttribute('aria-current', 'true');
             row.append(chooser, ordering(row, 'lists', entry.id, index, lists.length, entry.name, {action: 'move-list', list: entry.id}));
             listElement.append(row);
         }
@@ -736,7 +739,7 @@ window.packingWorkspace = (() => {
                     const name = `${source.name}${source.quantity > 1 ? ` × ${source.quantity}` : ''}`;
                     occurrence.append(button(name, () => {
                         mode = 'pack';
-                        select(source.list, `list-${source.list}`);
+                        select(source.list);
                     }));
                     if (source.note) occurrence.append(element('p', source.note, 'packing-note'));
                     sources.append(occurrence);
@@ -773,7 +776,7 @@ window.packingWorkspace = (() => {
                     const place = element('li');
                     place.append(button(`${source.listName} · ${source.category}`, () => {
                         reportDialog.close();
-                        select(source.list, `list-${source.list}`);
+                        select(source.list);
                     }));
                     locations.append(place);
                 }
@@ -800,16 +803,14 @@ window.packingWorkspace = (() => {
 
     function renderDetail() {
         detailElement.replaceChildren();
-        const title = element('h2', list?.name ?? (lists.length ? 'Liste auswählen' : 'Noch keine Packlisten'));
+        if (!list) return;
+        const title = element('h1', list.name);
+        title.id = 'list-heading';
         title.tabIndex = -1;
         const heading = element('div', undefined, 'packing-detail-heading');
         heading.append(title);
-        if (list && list.id !== 'all') heading.append(exportMenu(list.id));
+        if (list.id !== 'all') heading.append(exportMenu(list.id));
         detailElement.append(heading);
-        if (!list) {
-            if (!lists.length) detailElement.append(element('p', 'Erstelle eine Liste oder importiere eine vorhandene Datei.'));
-            return;
-        }
         if (list.id === 'all') {
             renderAllItems();
             return;
@@ -862,8 +863,11 @@ window.packingWorkspace = (() => {
         }
         duplicateSummary();
         if (!list.categories.length) detailElement.append(element('p', 'Diese Liste enthält noch keine Gruppen.', 'hint'));
-        list.categories.forEach((group, index) => detailElement.append(renderGroup(group, index)));
-        if (mode === 'pack' && openOnly && list.categories.length && list.categories.every(group => group.items.every(item => item.packed))) {
+        const filtering = mode === 'pack' && openOnly;
+        const visibleGroups = list.categories.map((group, index) => ({group, index}))
+            .filter(({group}) => !filtering || group.items.some(item => !item.packed));
+        visibleGroups.forEach(({group, index}) => detailElement.append(renderGroup(group, index)));
+        if (filtering && list.categories.length && !visibleGroups.length) {
             detailElement.append(element('p', 'Keine offenen Artikel.', 'hint'));
         }
     }
@@ -874,8 +878,12 @@ window.packingWorkspace = (() => {
         focus(`mode-${next}`);
     }
 
-    function render() {
-        renderSidebar();
+    function render(ready = true) {
+        overviewElement.hidden = !ready || list !== null;
+        detailElement.hidden = !ready || list === null;
+        if (ready && !list) openOverview.setAttribute('aria-current', 'page');
+        else openOverview.removeAttribute('aria-current');
+        if (!list) renderOverview();
         renderDetail();
     }
 
@@ -958,8 +966,8 @@ window.packingWorkspace = (() => {
         dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
     }
     document.querySelector('#duplicate-report').addEventListener('click', showDuplicateReport);
-    allItems.dataset.focus = 'all-items';
-    allItems.addEventListener('click', () => select('all', 'all-items'));
+    openOverview.addEventListener('click', () => select(overviewId));
+    allItems.addEventListener('click', () => select('all'));
     newList.addEventListener('click', () => editName('Neue Liste', '',
         {action: 'create-list'}, {edit: true}));
     startImport.addEventListener('click', () => {
@@ -1015,11 +1023,11 @@ window.packingWorkspace = (() => {
     });
 
     return {
-        open(username) {
+        open(username, focusHeading = false) {
             if (owner === username) return;
             this.reset();
             owner = username;
-            select(lastList());
+            select(lastView(), focusHeading);
         },
         reset() {
             generation++;
@@ -1041,7 +1049,7 @@ window.packingWorkspace = (() => {
             editorAction = null;
             importForm.reset();
             clearPreview();
-            render();
+            render(false);
         },
     };
 })();
