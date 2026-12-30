@@ -14,3 +14,7 @@ Initiale Anforderungsdokumentation; die Anwendung ist noch nicht implementiert.
 STRATO-Shared-Webhosting mit PHP und MariaDB, über HTTPS in einem Unterverzeichnis (z. B. `/packliste/`). Die konkreten Versionen und verfügbaren Hosting-Funktionen sind vor dem Deployment zu prüfen. Entwicklung und Tests erfolgen mit einer separaten Datenbank.
 
 Keine Zugangsdaten, echten Packlisten oder privaten Backups in Git einchecken. Noch keine Installation oder Produktivdatenbank eingerichtet.
+
+## Datenbank vorbereiten
+
+Eine eigene leere MariaDB-Datenbank beim Hostinganbieter anlegen. Als Vorlage für die private Konfiguration dient [`db_config.example.php`](db_config.example.php). Die echte `db_config.php` ist in `.gitignore` ausgeschlossen und gehört vorzugsweise außerhalb des öffentlich erreichbaren Webroots. Das Backend soll einen konfigurierbaren Dateipfad dafür unterstützen. Keine produktiven Zugangsdaten an Codex übergeben; für Entwicklung und Tests eine eigene Datenbank samt Testzugängen verwenden. SQL-Migration und Einrichtung des ersten Administrators folgen mit der Implementierung.
