@@ -1,0 +1,26 @@
+# Local and production secrets
+.env
+.env.*
+!.env.example
+config/local.php
+config/config.php
+*.local.php
+
+# Private data / backups
+/private/
+/imports/
+/exports/
+/backups/
+/tmp/
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Dependencies and local tooling
+/vendor/
+/node_modules/
+.DS_Store
+.idea/
+.vscode/
