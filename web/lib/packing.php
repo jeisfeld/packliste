@@ -153,7 +153,7 @@ final class PackingStore
             $packed = (bool) $row['packed'];
             $item['packed'] = $item['packed'] && $packed;
             $item['sources'][] = [
-                'list' => $row['list_id'], 'name' => $row['list_name'],
+                'item' => $row['item_id'], 'list' => $row['list_id'], 'name' => $row['list_name'],
                 'packed' => $packed, 'quantity' => (int) $row['quantity'], 'note' => $row['note'],
             ];
             unset($item);
@@ -162,6 +162,54 @@ final class PackingStore
             $group['items'] = array_values($group['items']);
             return $group;
         }, $groups))];
+    }
+
+    public function nameSuggestions(string $kind, string $prefix): array
+    {
+        if (!in_array($kind, ['item', 'category'], true)) {
+            throw new RequestError('Unbekannter Vorschlagstyp.', 422);
+        }
+        $prefix = trim($prefix);
+        if ($prefix === '') {
+            return [];
+        }
+        packingName($prefix);
+        $source = $kind === 'item'
+            ? 'items e JOIN categories c ON c.id = e.category_id JOIN packing_lists l ON l.id = c.list_id'
+            : 'categories e JOIN packing_lists l ON l.id = e.list_id';
+        return query($this->db, "SELECT suggestion.name FROM (
+                SELECT MIN(TRIM(e.name) COLLATE utf8mb4_bin) AS name FROM $source
+                WHERE l.owner_id = ? AND LEFT(LOWER(TRIM(e.name)), CHAR_LENGTH(CONVERT(? USING utf8mb4))) COLLATE utf8mb4_bin
+                    = LOWER(CONVERT(? USING utf8mb4)) COLLATE utf8mb4_bin
+                GROUP BY LOWER(TRIM(e.name)) COLLATE utf8mb4_bin
+            ) AS suggestion
+            ORDER BY suggestion.name COLLATE utf8mb4_unicode_520_ci, suggestion.name LIMIT 8",
+            [$this->owner, $prefix, $prefix])->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    public function duplicateReport(): array
+    {
+        $rows = query($this->db, 'SELECT i.name, LOWER(TRIM(i.name)) AS item_key, c.name AS category,
+                LOWER(TRIM(c.name)) AS category_key, l.id AS list, l.name AS list_name
+            FROM packing_lists l JOIN categories c ON c.list_id = l.id JOIN items i ON i.category_id = c.id
+            WHERE l.owner_id = ?
+            ORDER BY TRIM(i.name) COLLATE utf8mb4_unicode_520_ci, LOWER(TRIM(i.name)) COLLATE utf8mb4_bin,
+                l.sort_order, l.id, c.sort_order, c.id, i.id', [$this->owner]);
+        $items = [];
+        foreach ($rows as $row) {
+            $key = 'item:' . $row['item_key'];
+            $items[$key] ??= ['name' => $row['name'], 'groups' => [], 'sources' => []];
+            $items[$key]['groups']['group:' . $row['category_key']] = true;
+            $location = $row['list'] . ':' . $row['category_key'];
+            $items[$key]['sources'][$location] ??= ['category' => $row['category'], 'list' => $row['list'], 'listName' => $row['list_name']];
+        }
+        $report = [];
+        foreach ($items as $item) {
+            if (count($item['groups']) > 1) {
+                $report[] = ['name' => $item['name'], 'sources' => array_values($item['sources'])];
+            }
+        }
+        return $report;
     }
 
     private function matchingItems(string $list, string $name): array

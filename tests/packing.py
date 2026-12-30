@@ -151,6 +151,22 @@ def organization_checks(admin, member):
     assert sum(entry["name"].lower() == "mütze" for entry in unified["items"]) == 1
     assert any(group["name"] == "Andere Gruppe" and group["items"][0]["name"] == "mütze" for group in catalog["categories"])
     assert "Warme Variante" not in json.dumps(detail(member, "all"))
+    assert all(occurrence["item"] for occurrence in hat["sources"])
+    report = admin.call(ENDPOINT + "?report=duplicates")["duplicates"]
+    found = next(entry for entry in report if entry["name"].lower() == "mütze")
+    assert {row["list"] for row in found["sources"]} == {source, target}
+    assert {row["category"].strip().lower() for row in found["sources"]} == {"kleidung", "andere gruppe"}
+    assert member.call(ENDPOINT + "?report=duplicates")["duplicates"] == []
+
+    def suggestions(browser, kind, prefix):
+        query = urlencode({"suggest": kind, "prefix": prefix})
+        return browser.call(ENDPOINT + "?" + query)["suggestions"]
+
+    assert [name.lower() for name in suggestions(admin, "item", "MÜ")] == ["mütze"]
+    assert suggestions(admin, "item", "ütze") == []
+    assert suggestions(admin, "item", "%") == []
+    assert [name.lower() for name in suggestions(admin, "category", "kle")] == ["kleidung"]
+    assert suggestions(member, "item", "Mü") == []
     post(admin, "delete-list", 404, list="all")
 
     empty = post(admin, "create-list", name="Leeres Ziel")["id"]

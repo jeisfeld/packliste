@@ -5,9 +5,48 @@ const login = document.querySelector('#login');
 const workspace = document.querySelector('#workspace');
 const statusMessage = document.querySelector('#status');
 const logout = document.querySelector('#logout');
+const menu = document.querySelector('#main-menu');
+const menuPanel = menu.querySelector('.main-menu-panel');
+const menuToggle = menu.querySelector('summary');
+const adminOpen = document.querySelector('#open-admin');
+const passwordOpen = document.querySelector('#open-password');
+const passwordDialog = document.querySelector('#password-dialog');
 const admin = document.querySelector('#admin');
+const accountStatus = document.querySelector('#account-status');
 const accountList = document.querySelector('#accounts');
 let csrf = '';
+
+function updateMenu() {
+    menu.hidden = !Array.from(menuPanel.querySelectorAll('button')).some(button => !button.hidden);
+    if (menu.hidden) menu.open = false;
+}
+
+new MutationObserver(updateMenu).observe(menuPanel, {attributes: true, attributeFilter: ['hidden'], subtree: true});
+menuPanel.addEventListener('click', event => {
+    if (!event.target.closest('button')) return;
+    menu.open = false;
+    if (!document.querySelector('dialog[open]')) menuToggle.focus();
+});
+document.addEventListener('click', event => {
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+});
+menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menuToggle.focus();
+        event.preventDefault();
+    }
+});
+adminOpen.addEventListener('click', () => {
+    accountStatus.textContent = '';
+    admin.showModal();
+});
+passwordOpen.addEventListener('click', () => passwordDialog.showModal());
+for (const dialog of [admin, passwordDialog]) {
+    dialog.addEventListener('close', () => {
+        if (!menu.hidden && document.activeElement === document.body) menuToggle.focus();
+    });
+}
 
 async function request(payload) {
     const response = await fetch('api/index.php', payload === undefined ? {} : {
@@ -34,7 +73,12 @@ async function update(message = '', focus = false) {
     login.hidden = state.user !== null || state.setupAvailable;
     workspace.hidden = state.user === null;
     logout.hidden = state.user === null;
-    admin.hidden = state.user?.role !== 'admin';
+    adminOpen.hidden = state.user?.role !== 'admin';
+    for (const id of ['open-password', 'import-lists', 'duplicate-report']) {
+        document.querySelector(`#${id}`).hidden = state.user === null;
+    }
+    if (!state.user && passwordDialog.open) passwordDialog.close();
+    if (adminOpen.hidden && admin.open) admin.close();
     document.querySelector('#identity').textContent = state.user ? `Angemeldet als ${state.user.username}` : '';
     accountList.replaceChildren();
     for (const account of state.accounts ?? []) {
@@ -58,14 +102,15 @@ async function update(message = '', focus = false) {
             button.addEventListener('click', async () => {
                 if (active && !window.confirm(`Konto „${account.username}“ deaktivieren und alle Anmeldungen widerrufen?`)) return;
                 button.disabled = true;
-                statusMessage.textContent = 'Wird gespeichert …';
+                accountStatus.textContent = 'Wird gespeichert …';
                 try {
                     await request({action: 'set-active', username: account.username, active: !active});
-                    await update('Kontostatus gespeichert.');
+                    await update();
+                    accountStatus.textContent = 'Kontostatus gespeichert.';
                     Array.from(accountList.querySelectorAll('button'))
                         .find(candidate => candidate.dataset.account === account.username)?.focus();
                 } catch (error) {
-                    statusMessage.textContent = error.message;
+                    accountStatus.textContent = error.message;
                 } finally {
                     button.disabled = false;
                 }
@@ -97,7 +142,8 @@ function bindForm(selector, action, message, focus = false) {
             await request({action, ...fields});
             form.reset();
             feedback.textContent = '';
-            await update(message, focus);
+            await update(action === 'create-account' ? '' : message, focus);
+            if (action === 'create-account') feedback.textContent = message;
         } catch (error) {
             feedback.textContent = error.message;
         } finally {

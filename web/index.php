@@ -39,10 +39,17 @@ try {
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="./"><img src="favicon.svg" alt="" width="34" height="34">Packliste</a>
-      <div class="topbar-actions">
-        <button id="install-app" class="secondary" type="button" hidden>Installieren</button>
-        <button id="logout" class="secondary" type="button" hidden>Abmelden</button>
-      </div>
+      <details id="main-menu" hidden>
+        <summary aria-label="Hauptmenü" title="Hauptmenü">☰</summary>
+        <div class="main-menu-panel">
+          <button type="button" id="import-lists" hidden>Importieren</button>
+          <button type="button" id="duplicate-report" hidden>Dubletten finden</button>
+          <button type="button" id="open-admin" hidden>Benutzerverwaltung</button>
+          <button type="button" id="open-password" hidden>Passwort ändern</button>
+          <button type="button" id="install-app" hidden>Installieren</button>
+          <button type="button" id="logout" hidden>Abmelden</button>
+        </div>
+      </details>
     </div>
   </header>
   <dialog id="install-help" aria-labelledby="install-heading">
@@ -83,7 +90,6 @@ try {
         <aside class="card packing-sidebar" aria-label="Listenübersicht">
           <div class="packing-actions">
             <button type="button" id="new-list">Neue Liste</button>
-            <button type="button" id="import-lists" class="secondary">Importieren</button>
           </div>
           <button type="button" class="secondary" id="all-items">Alle Artikel</button>
           <ul id="packing-lists"></ul>
@@ -131,8 +137,8 @@ try {
           </div>
         </form>
       </dialog>
-      <details class="card">
-        <summary>Passwort ändern</summary>
+      <dialog id="password-dialog" aria-labelledby="password-heading">
+        <h2 id="password-heading">Passwort ändern</h2>
         <form id="password-form" method="post">
           <label>Aktuelles Passwort<input type="password" name="currentPassword" autocomplete="current-password" required></label>
           <label>Neues Passwort<input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
@@ -140,10 +146,12 @@ try {
           <button type="submit">Passwort speichern</button>
           <p class="feedback" aria-live="polite"></p>
         </form>
-      </details>
-      <section id="admin" class="card" hidden>
-        <h2>Benutzerverwaltung</h2>
+        <form method="dialog" class="dialog-close"><button type="submit" class="secondary">Schließen</button></form>
+      </dialog>
+      <dialog id="admin" aria-labelledby="admin-heading">
+        <h2 id="admin-heading">Benutzerverwaltung</h2>
         <ul id="accounts" aria-label="Benutzerkonten"></ul>
+        <p id="account-status" role="status"></p>
         <form id="create-form" method="post">
           <h3>Benutzer anlegen</h3>
           <label>Benutzername<input name="username" autocomplete="off" autocapitalize="none" minlength="3" maxlength="32" required></label>
@@ -152,7 +160,15 @@ try {
           <button type="submit">Konto anlegen</button>
           <p class="feedback" aria-live="polite"></p>
         </form>
-      </section>
+        <form method="dialog" class="dialog-close"><button type="submit" class="secondary">Schließen</button></form>
+      </dialog>
+      <dialog id="duplicates-dialog" aria-labelledby="duplicates-heading">
+        <h2 id="duplicates-heading">Dubletten finden</h2>
+        <p class="hint">Artikel mit demselben Namen in unterschiedlich benannten Gruppen.</p>
+        <p id="duplicates-status" role="status"></p>
+        <ul id="duplicates-results"></ul>
+        <form method="dialog"><button type="submit" class="secondary">Schließen</button></form>
+      </dialog>
     </div>
   </main>
 </body>

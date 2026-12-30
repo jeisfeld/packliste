@@ -24,6 +24,17 @@ try {
     $store = new PackingStore($db, (int) $user['id']);
     $method = $_SERVER['REQUEST_METHOD'];
     if ($method === 'GET') {
+        if (isset($_GET['suggest'])) {
+            $kind = $_GET['suggest'];
+            $prefix = $_GET['prefix'] ?? '';
+            if (!is_string($kind) || !is_string($prefix)) {
+                throw new RequestError('Ungültige Suchanfrage.', 422);
+            }
+            jsonResponse(['suggestions' => $store->nameSuggestions($kind, $prefix)]);
+        }
+        if (($_GET['report'] ?? '') === 'duplicates') {
+            jsonResponse(['duplicates' => $store->duplicateReport()]);
+        }
         $listId = $_GET['list'] ?? null;
         $format = $_GET['export'] ?? null;
         if ($format === null) {

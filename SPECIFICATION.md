@@ -14,6 +14,7 @@ Eigenständige, deutschsprachige Anwendung als Ersatz für einen nicht mehr gepf
 - Artikel frei hinzufügen, bearbeiten, löschen und zwischen Gruppen verschieben. Pflichtfeld Name; positive ganzzahlige Menge (Standard 1), optionale Notiz.
 - Artikel innerhalb ihrer jeweiligen Gruppe automatisch alphabetisch sortieren, deutschsprachig, ohne Beachtung der Groß-/Kleinschreibung, mit deterministischer Reihenfolge bei Gleichstand. Umlaute korrekt behandeln. Keine manuelle Artikelsortierung.
 - Jede Liste behält ihre unabhängigen Artikel und Status. Die schreibgeschützte Übersicht „Alle Artikel“ fasst gleichnamige Gruppen und Artikel aus den eigenen Listen zusammen und zeigt die jeweiligen Quellen.
+- Beim Anlegen von Artikeln und Gruppen bietet die App Namensvorschläge aus den eigenen Listen an. Die Suche nach Dubletten im Hauptmenü findet gleiche Artikelnamen in unterschiedlich benannten Gruppen innerhalb einer oder mehrerer eigener Listen.
 - Artikel und Gruppen lassen sich als unabhängige Kopien in andere eigene Listen übernehmen. Beim Anlegen eines Artikels mit bereits vorhandenem Namen bietet die Anwendung an, den vorhandenen Eintrag aus einer anderen Gruppe zu verschieben oder bewusst einen weiteren Eintrag anzulegen. Bereits vorhandene Dubletten sind pro Liste erkennbar.
 
 ### Packmodus
