@@ -6,10 +6,13 @@ window.packingWorkspace = (() => {
     const detailElement = document.querySelector('#packing-list');
     const status = document.querySelector('#packing-status');
     const itemActions = document.querySelector('#item-actions');
+    const allItems = document.querySelector('#all-items');
     const allExports = document.querySelector('#export-all');
     const editor = document.querySelector('#packing-editor');
     const editorForm = editor.querySelector('form');
     const editorFields = editor.querySelector('#editor-fields');
+    const conflicts = editor.querySelector('#editor-conflicts');
+    const collapsedGroups = new Set();
     const importDialog = document.querySelector('#packing-import');
     const importForm = importDialog.querySelector('form');
     const importFile = document.querySelector('#import-file');
@@ -76,6 +79,7 @@ window.packingWorkspace = (() => {
         if (!response.ok) {
             const error = new Error(data.error ?? 'Die Anfrage ist fehlgeschlagen.');
             error.status = response.status;
+            error.matches = data.matches;
             throw error;
         }
         return data;
@@ -104,7 +108,7 @@ window.packingWorkspace = (() => {
 
     async function refresh(id, token) {
         const overview = await request();
-        const selected = overview.lists.find(entry => entry.id === id) ?? overview.lists[0];
+        const selected = id === 'all' ? {id} : overview.lists.find(entry => entry.id === id) ?? overview.lists[0];
         let current = null;
         if (selected) {
             try {
@@ -185,11 +189,37 @@ window.packingWorkspace = (() => {
             if (token === generation) {
                 status.textContent = saved ? `${message} Ansicht konnte nicht aktualisiert werden. Lade die Seite neu.` : error.message;
                 if (feedback && !saved) feedback.textContent = error.message;
+                if (dialog === editor && !saved && Array.isArray(error.matches)) {
+                    showConflictChoices(payload, error.matches, options);
+                }
             }
         } finally {
             if (token === generation) busy = false;
         }
         return saved;
+    }
+
+    function clearConflicts() {
+        conflicts.hidden = true;
+        conflicts.replaceChildren();
+    }
+
+    function showConflictChoices(payload, matches, options) {
+        clearConflicts();
+        const choices = element('ul');
+        for (const match of matches) {
+            const row = element('li');
+            row.append(element('span', `${match.name} · ${match.category}`));
+            if (payload.action === 'create-item' && match.category_id !== payload.category) {
+                row.append(button('Hierher verschieben', () => save({...payload, moveExisting: match.id},
+                    {...options, message: 'Artikel verschoben.'}), {label: `${match.name} aus ${match.category} hierher verschieben`}));
+            }
+            choices.append(row);
+        }
+        const label = payload.action === 'copy-item' ? 'Trotzdem kopieren' : 'Trotzdem neu anlegen';
+        conflicts.append(choices, button(label, () => save({...payload, allowDuplicate: true}, options)));
+        conflicts.hidden = false;
+        conflicts.querySelector('button').focus();
     }
 
     function input(name, label, value = '', type = 'text', options = {}) {
@@ -221,6 +251,8 @@ window.packingWorkspace = (() => {
         if (busy) return;
         editor.querySelector('h2').textContent = title;
         editor.querySelector('.feedback').textContent = '';
+        clearConflicts();
+        editorForm.querySelector('button[type=submit]').disabled = false;
         editorFields.replaceChildren(...fields);
         editorAction = {payload, options};
         editor.showModal();
@@ -249,6 +281,48 @@ window.packingWorkspace = (() => {
             {key: item ? `menu-${item.id}` : `add-${group.id}`});
     }
 
+    function moveItem(group, item) {
+        const choices = list.categories.filter(entry => entry.id !== group.id);
+        editDialog('Artikel verschieben', [input('category', 'Zielgruppe', choices[0]?.id, 'select', {choices})],
+            {action: 'move-item', list: list.id, item: item.id},
+            {key: `menu-${item.id}`, message: 'Artikel verschoben.'});
+    }
+
+    function copyEntry(group, item) {
+        const targets = lists.filter(entry => entry.id !== list.id);
+        if (!targets.length || busy) return;
+        const chooser = input('targetList', 'Zielliste', targets[0].id, 'select', {choices: targets});
+        const listControl = chooser.querySelector('select');
+        const targetGroup = element('div');
+        const fields = item ? [chooser, targetGroup] : [chooser];
+        const payload = {action: item ? 'copy-item' : 'copy-category', list: list.id, category: group.id, item: item?.id};
+        editDialog(item ? 'Artikel in andere Liste kopieren' : 'Gruppe in andere Liste kopieren', fields, payload,
+            {key: item ? `menu-${item.id}` : `copy-${group.id}`, message: item ? 'Artikel kopiert.' : 'Gruppe kopiert.'});
+        if (!item) return;
+        const submit = editorForm.querySelector('button[type=submit]');
+        async function loadGroups() {
+            const id = listControl.value;
+            targetGroup.replaceChildren(element('p', 'Zielgruppen werden geladen …', 'hint'));
+            submit.disabled = true;
+            try {
+                const {list: target} = await request({list: id});
+                if (!targetGroup.isConnected || listControl.value !== id || !editor.open) return;
+                const choices = [...target.categories, {id: '', name: `Neue Gruppe „${group.name}“`}];
+                const matching = target.categories.find(entry => entry.name.trim().toLocaleLowerCase('de') === group.name.trim().toLocaleLowerCase('de'));
+                const field = input('targetCategory', 'Zielgruppe', matching?.id ?? (target.categories[0]?.id ?? ''), 'select',
+                    {choices, required: false});
+                targetGroup.replaceChildren(field);
+                submit.disabled = false;
+            } catch (error) {
+                if (targetGroup.isConnected && listControl.value === id) {
+                    targetGroup.replaceChildren(element('p', error.message, 'feedback'));
+                }
+            }
+        }
+        listControl.addEventListener('change', loadGroups);
+        loadGroups();
+    }
+
     function itemMenu(row, group, item) {
         const deleteItem = () => {
             if (busy || !window.confirm(`Artikel „${item.name}“ löschen?`)) return;
@@ -256,14 +330,17 @@ window.packingWorkspace = (() => {
             save({action: 'delete-item', list: list.id, item: item.id},
                 {key: `add-${group.id}`, message: 'Artikel gelöscht.'});
         };
+        const openEditor = operation => {
+            itemActions.close();
+            operation();
+        };
         const show = () => {
             if (busy || itemActions.open) return;
             itemActions.querySelector('h2').textContent = item.name;
             itemActions.querySelector('.packing-actions').replaceChildren(
-                button('Bearbeiten', () => {
-                    itemActions.close();
-                    editItem(group, item);
-                }),
+                button('Bearbeiten', () => openEditor(() => editItem(group, item))),
+                button('Verschieben', () => openEditor(() => moveItem(group, item)), {disabled: list.categories.length < 2}),
+                button('Kopieren', () => openEditor(() => copyEntry(group, item)), {disabled: lists.length < 2}),
                 button('Löschen', deleteItem));
             itemActions.showModal();
         };
@@ -309,7 +386,10 @@ window.packingWorkspace = (() => {
             edit.title = 'Bearbeiten';
             remove.title = 'Löschen';
             const icons = element('div', undefined, 'item-icon-actions');
-            icons.append(edit, remove);
+            const more = button('⋯', show, {label: `Weitere Aktionen für ${item.name}`});
+            more.classList.add('item-menu-trigger');
+            more.setAttribute('aria-haspopup', 'dialog');
+            icons.append(edit, remove, more);
             return icons;
         }
         const trigger = button('⋯', show, {label: `Aktionen für ${item.name}`, key: `menu-${item.id}`});
@@ -367,6 +447,8 @@ window.packingWorkspace = (() => {
     function renderSidebar() {
         listElement.replaceChildren();
         allExports.hidden = lists.length === 0;
+        if (list?.id === 'all') allItems.setAttribute('aria-current', 'true');
+        else allItems.removeAttribute('aria-current');
         for (const [index, entry] of lists.entries()) {
             const row = element('li', undefined, 'packing-list-entry');
             const key = `list-${entry.id}`;
@@ -387,29 +469,62 @@ window.packingWorkspace = (() => {
         return menu;
     }
 
-    function renderGroup(group, index) {
+    function groupShell(group, count) {
+        const key = `${list.id}:${group.id}`;
         const section = element('section', undefined, 'packing-group');
         const header = element('div', undefined, 'packing-group-header');
-        const add = button('+ Artikel', () => editItem(group),
-            {label: `Artikel zu ${group.name} hinzufügen`, key: `add-${group.id}`});
-        header.append(element('h3', group.name), add);
-        section.append(header);
+        const title = element('h3');
+        const body = element('div', undefined, 'packing-group-body');
+        body.id = `group-${group.id}`;
+        body.hidden = collapsedGroups.has(key);
+        const toggle = button('', () => {
+            body.hidden = !body.hidden;
+            if (body.hidden) collapsedGroups.add(key);
+            else collapsedGroups.delete(key);
+            sync();
+        });
+        toggle.classList.add('group-toggle');
+        toggle.setAttribute('aria-controls', body.id);
+        const marker = element('span', '', 'group-chevron');
+        marker.setAttribute('aria-hidden', 'true');
+        toggle.append(marker, element('span', group.name), element('small', count, 'group-count'));
+        function sync() {
+            toggle.setAttribute('aria-expanded', String(!body.hidden));
+            marker.textContent = body.hidden ? '▸' : '▾';
+        }
+        sync();
+        title.append(toggle);
+        header.append(title);
+        section.append(header, body);
+        return {section, header, body};
+    }
+
+    function renderGroup(group, index) {
+        const count = group.items.filter(item => !item.packed).length;
+        const {section, header, body} = groupShell(group, `${count} offen`);
+        const add = button('+ Artikel', () => {
+            if (body.hidden) header.querySelector('.group-toggle').click();
+            editItem(group);
+        }, {label: `Artikel zu ${group.name} hinzufügen`, key: `add-${group.id}`});
+        header.append(add);
         if (mode === 'edit') {
             if (list.categories.length > 1) {
-                section.append(ordering(section, 'groups', group.id, index, list.categories.length, group.name,
+                header.after(ordering(section, 'groups', group.id, index, list.categories.length, group.name,
                     {action: 'move-category', list: list.id, category: group.id}));
             }
-            section.append(actions(
+            body.append(actions(
                 button('Gruppe umbenennen', () => editName('Gruppe umbenennen', group.name,
                     {action: 'rename-category', list: list.id, category: group.id}, {key: `rename-${group.id}`}),
                 {key: `rename-${group.id}`}),
+                button('Gruppe kopieren', () => copyEntry(group),
+                    {disabled: lists.length < 2, key: `copy-${group.id}`}),
                 button('Gruppe löschen', () => remove(`Gruppe „${group.name}“ mit allen Artikeln löschen?`,
                     {action: 'delete-category', list: list.id, category: group.id}))));
         }
         const items = element('ul', undefined, 'packing-items');
         const visible = mode === 'pack' && openOnly ? group.items.filter(item => !item.packed) : group.items;
         if (group.items.length === 0 && (mode === 'edit' || !openOnly)) {
-            section.append(element('p', 'Keine Artikel.', 'hint'));
+            body.append(element('p', 'Keine Artikel.', 'hint'));
         }
         for (const item of visible) {
             const row = element('li', undefined, 'packing-item');
@@ -442,8 +557,54 @@ window.packingWorkspace = (() => {
             row.append(content, itemMenu(row, group, item));
             items.append(row);
         }
-        if (visible.length) section.append(items);
+        if (visible.length) body.append(items);
         return section;
+    }
+
+    function renderAllItems() {
+        detailElement.append(element('p', 'Übersicht über alle deine Listen. Zum Abhaken öffne die jeweilige Liste.', 'hint'));
+        if (!list.categories.some(group => group.items.length)) {
+            detailElement.append(element('p', 'Deine Listen enthalten noch keine Artikel.', 'hint'));
+        }
+        for (const group of list.categories) {
+            const count = group.items.filter(item => !item.packed).length;
+            const {section, body} = groupShell(group, `${group.items.length} Artikel · ${count} offen`);
+            const rows = element('ul', undefined, 'packing-items');
+            for (const item of group.items) {
+                const row = element('li');
+                const details = element('details', undefined, 'catalog-item');
+                details.append(element('summary', item.name));
+                const sources = element('ul', undefined, 'catalog-sources');
+                for (const source of item.sources) {
+                    const occurrence = element('li');
+                    const name = `${source.name}${source.quantity > 1 ? ` × ${source.quantity}` : ''} · ${source.packed ? 'gepackt' : 'offen'}`;
+                    occurrence.append(button(name, () => {
+                        mode = 'pack';
+                        select(source.list, `list-${source.list}`);
+                    }));
+                    if (source.note) occurrence.append(element('p', source.note, 'packing-note'));
+                    sources.append(occurrence);
+                }
+                details.append(sources);
+                row.append(details);
+                rows.append(row);
+            }
+            body.append(rows);
+            detailElement.append(section);
+        }
+    }
+
+    function duplicateSummary() {
+        if (!list.duplicates?.length) return;
+        const details = element('details', undefined, 'duplicate-summary');
+        details.append(element('summary', `Dubletten (${list.duplicates.length})`));
+        const rows = element('ul');
+        for (const entries of list.duplicates) {
+            const names = entries.map(entry => entry.category).join(', ');
+            rows.append(element('li', `${entries[0].name} · ${names}`));
+        }
+        details.append(rows);
+        detailElement.append(details);
     }
 
     function renderDetail() {
@@ -453,6 +614,10 @@ window.packingWorkspace = (() => {
         detailElement.append(title);
         if (!list) {
             if (!lists.length) detailElement.append(element('p', 'Erstelle eine Liste oder importiere eine vorhandene Datei.'));
+            return;
+        }
+        if (list.id === 'all') {
+            renderAllItems();
             return;
         }
         const pack = button('Packen', () => switchMode('pack'), {key: 'mode-pack'});
@@ -497,6 +662,7 @@ window.packingWorkspace = (() => {
                     }
                 }, {disabled: packed === 0, key: 'reset'})));
         }
+        duplicateSummary();
         if (!list.categories.length) detailElement.append(element('p', 'Diese Liste enthält noch keine Gruppen.', 'hint'));
         list.categories.forEach((group, index) => detailElement.append(renderGroup(group, index)));
         if (mode === 'pack' && openOnly && list.categories.length && list.categories.every(group => group.items.every(item => item.packed))) {
@@ -579,9 +745,12 @@ window.packingWorkspace = (() => {
         const details = event.target.closest('details');
         if (details) details.open = true;
     }, true);
+    editorForm.addEventListener('input', clearConflicts);
     editorForm.addEventListener('submit', event => {
         event.preventDefault();
+        clearConflicts();
         const fields = Object.fromEntries(new FormData(editorForm));
+        if (fields.targetCategory === '') fields.targetCategory = null;
         if ('quantity' in fields) fields.quantity = fields.quantity === '' ? 1 : Number(fields.quantity);
         save({...editorAction.payload, ...fields}, {...editorAction.options, dialog: editor});
     });
@@ -589,6 +758,8 @@ window.packingWorkspace = (() => {
         dialog.querySelector('[data-close]').addEventListener('click', () => { if (!busy) dialog.close(); });
         dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
     }
+    allItems.dataset.focus = 'all-items';
+    allItems.addEventListener('click', () => select('all', 'all-items'));
     document.querySelector('#new-list').addEventListener('click', () => editName('Neue Liste', '',
         {action: 'create-list'}, {edit: true}));
     document.querySelector('#import-lists').addEventListener('click', () => {
@@ -663,6 +834,8 @@ window.packingWorkspace = (() => {
             status.textContent = '';
             for (const dialog of [editor, importDialog, itemActions]) if (dialog.open) dialog.close();
             editorFields.replaceChildren();
+            collapsedGroups.clear();
+            clearConflicts();
             editorAction = null;
             importForm.reset();
             clearPreview();

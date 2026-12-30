@@ -30,7 +30,7 @@ try {
             if ($listId === null) {
                 jsonResponse(['lists' => $store->summaries(), 'csrf' => $csrf]);
             }
-            $list = transaction($db, static fn () => $store->details($listId));
+            $list = transaction($db, static fn () => $listId === 'all' ? $store->allItems() : $store->details($listId));
             jsonResponse(['list' => $list, 'csrf' => $csrf]);
         }
         if (!$validCsrf) {
@@ -95,6 +95,8 @@ try {
         $result = $store->change($action, $data);
     });
     jsonResponse($result + ['ok' => true]);
+} catch (PackingDuplicate $error) {
+    jsonResponse(['error' => $error->getMessage(), 'matches' => $error->matches], 409);
 } catch (RequestError $error) {
     jsonResponse(['error' => $error->getMessage()], $error->getCode());
 } catch (Throwable $error) {

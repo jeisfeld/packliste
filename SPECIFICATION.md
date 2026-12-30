@@ -13,12 +13,13 @@ Eigenständige, deutschsprachige Anwendung als Ersatz für einen nicht mehr gepf
 - Listen und Gruppen manuell sortieren (Touch und Maus; zugängliche Alternative zu Drag-and-drop, z. B. Hoch-/Runter-Schaltflächen). Reihenfolge serverseitig speichern.
 - Artikel frei hinzufügen, bearbeiten, löschen und zwischen Gruppen verschieben. Pflichtfeld Name; positive ganzzahlige Menge (Standard 1), optionale Notiz.
 - Artikel innerhalb ihrer jeweiligen Gruppe automatisch alphabetisch sortieren, deutschsprachig, ohne Beachtung der Groß-/Kleinschreibung, mit deterministischer Reihenfolge bei Gleichstand. Umlaute korrekt behandeln. Keine manuelle Artikelsortierung.
-- Jede Liste behält ihre unabhängigen Artikel und Status. Keine global verknüpften Artikel oder automatische Generierung in V1.
+- Jede Liste behält ihre unabhängigen Artikel und Status. Die schreibgeschützte Übersicht „Alle Artikel“ fasst gleichnamige Gruppen und Artikel aus den eigenen Listen zusammen und zeigt die jeweiligen Quellen.
+- Artikel und Gruppen lassen sich als unabhängige Kopien in andere eigene Listen übernehmen. Beim Anlegen eines Artikels mit bereits vorhandenem Namen bietet die Anwendung an, den vorhandenen Eintrag aus einer anderen Gruppe zu verschieben oder bewusst einen weiteren Eintrag anzulegen. Bereits vorhandene Dubletten sind pro Liste erkennbar.
 
 ### Packmodus
 - Artikel mit einem Klick/Tap abhaken oder wieder öffnen.
 - Umschaltbarer Filter: alle Artikel oder nur offene. Bei ausgeblendeten Artikeln keine Daten löschen; leere Gruppen im Filter optional ausblenden.
-- Fortschritt (Anzahl gepackter Artikel / Anzahl aller Artikel, ggf. je Gruppe).
+- Fortschritt für die Liste und Anzahl offener Artikel je Gruppe. Gruppen können unabhängig ein- und ausgeklappt werden.
 - Alle Häkchen einer Liste zurücksetzen, mit Bestätigung; Artikel, Mengen, Gruppen und Sortierung bleiben erhalten.
 - Kompakte mobile und Desktop-Ansicht mit Touch-Zielen, Schnellaktionen zum Hinzufügen und Bearbeiten von Artikeln und ausgeblendeter Standardmenge 1. Die zuletzt geöffnete Liste wird pro Konto und Browser wieder geöffnet.
 

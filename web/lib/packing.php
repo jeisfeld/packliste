@@ -49,6 +49,14 @@ function packingBoolean(mixed $value, string $where = 'Packstatus'): bool
     return $value;
 }
 
+final class PackingDuplicate extends RuntimeException
+{
+    public function __construct(public readonly array $matches)
+    {
+        parent::__construct('Ein Artikel mit diesem Namen ist bereits in der Liste vorhanden.');
+    }
+}
+
 final class PackingStore
 {
     public function __construct(private PDO $db, private int $owner) {}
@@ -80,14 +88,20 @@ final class PackingStore
         return $id;
     }
 
-    private function item(string $listId, mixed $id): string
+    private function itemRow(string $listId, mixed $id): array
     {
         $id = packingId($id);
-        if (!query($this->db, 'SELECT 1 FROM items i JOIN categories c ON c.id = i.category_id
-            WHERE i.id = ? AND c.list_id = ?', [$id, $listId])->fetchColumn()) {
+        $row = query($this->db, 'SELECT i.id, i.category_id, i.name, i.quantity, i.note, c.name AS category
+            FROM items i JOIN categories c ON c.id = i.category_id WHERE i.id = ? AND c.list_id = ?', [$id, $listId])->fetch();
+        if (!$row) {
             throw new RequestError('Artikel nicht gefunden.', 404);
         }
-        return $id;
+        return $row;
+    }
+
+    private function item(string $listId, mixed $id): string
+    {
+        return $this->itemRow($listId, $id)['id'];
     }
 
     public function details(mixed $id): array
@@ -98,15 +112,128 @@ final class PackingStore
             [$list['id']]) as $category) {
             $categories[$category['id']] = $category + ['items' => []];
         }
-        $items = query($this->db, 'SELECT i.id, i.category_id, i.name, i.quantity, i.note, i.packed, i.revision
+        $items = query($this->db, 'SELECT i.id, i.category_id, i.name, i.quantity, i.note, i.packed, i.revision, LOWER(TRIM(i.name)) AS name_key
             FROM items i JOIN categories c ON c.id = i.category_id WHERE c.list_id = ?
             ORDER BY i.name COLLATE utf8mb4_unicode_520_ci, LOWER(i.name) COLLATE utf8mb4_bin, i.id', [$list['id']]);
+        $byName = [];
         foreach ($items as $item) {
+            $byName['name:' . $item['name_key']][] = [
+                'id' => $item['id'], 'name' => $item['name'],
+                'category' => $categories[$item['category_id']]['name'],
+            ];
+            unset($item['name_key']);
             $item['packed'] = (bool) $item['packed'];
             $item['quantity'] = (int) $item['quantity'];
             $categories[$item['category_id']]['items'][] = $item;
         }
-        return $list + ['categories' => array_values($categories)];
+        $duplicates = array_values(array_filter($byName, static fn (array $matches) => count($matches) > 1));
+        return $list + ['categories' => array_values($categories), 'duplicates' => $duplicates];
+    }
+
+    public function allItems(): array
+    {
+        $rows = query($this->db, 'SELECT l.id AS list_id, l.name AS list_name, c.id AS group_id, c.name AS group_name,
+                LOWER(TRIM(c.name)) AS group_key, i.id AS item_id, i.name, LOWER(TRIM(i.name)) AS item_key,
+                i.quantity, i.note, i.packed
+            FROM packing_lists l JOIN categories c ON c.list_id = l.id LEFT JOIN items i ON i.category_id = c.id
+            WHERE l.owner_id = ?
+            ORDER BY TRIM(c.name) COLLATE utf8mb4_unicode_520_ci, LOWER(TRIM(c.name)) COLLATE utf8mb4_bin,
+                TRIM(i.name) COLLATE utf8mb4_unicode_520_ci, LOWER(TRIM(i.name)) COLLATE utf8mb4_bin,
+                l.sort_order, l.id, c.sort_order, c.id, i.id', [$this->owner]);
+        $groups = [];
+        foreach ($rows as $row) {
+            $groupKey = 'group:' . $row['group_key'];
+            $groups[$groupKey] ??= ['id' => $row['group_id'], 'name' => $row['group_name'], 'items' => []];
+            if ($row['item_id'] === null) {
+                continue;
+            }
+            $itemKey = 'name:' . $row['item_key'];
+            $item = &$groups[$groupKey]['items'][$itemKey];
+            $item ??= ['name' => $row['name'], 'packed' => true, 'sources' => []];
+            $packed = (bool) $row['packed'];
+            $item['packed'] = $item['packed'] && $packed;
+            $item['sources'][] = [
+                'list' => $row['list_id'], 'name' => $row['list_name'],
+                'packed' => $packed, 'quantity' => (int) $row['quantity'], 'note' => $row['note'],
+            ];
+            unset($item);
+        }
+        return ['id' => 'all', 'name' => 'Alle Artikel', 'categories' => array_values(array_map(static function (array $group): array {
+            $group['items'] = array_values($group['items']);
+            return $group;
+        }, $groups))];
+    }
+
+    private function matchingItems(string $list, string $name): array
+    {
+        return query($this->db, 'SELECT i.id, i.name, c.id AS category_id, c.name AS category
+            FROM items i JOIN categories c ON c.id = i.category_id
+            WHERE c.list_id = ? AND LOWER(TRIM(i.name)) COLLATE utf8mb4_bin = LOWER(TRIM(CONVERT(? USING utf8mb4))) COLLATE utf8mb4_bin
+            ORDER BY c.sort_order, c.id, i.id', [$list, $name])->fetchAll();
+    }
+
+    private function moveItem(string $item, string $category): void
+    {
+        query($this->db, 'UPDATE items SET category_id = ?, revision = revision + 1 WHERE id = ?', [$category, $item]);
+    }
+
+    private function addItem(string $list, string $category, string $name, int $quantity, string $note, array $data): void
+    {
+        $matches = $this->matchingItems($list, $name);
+        if (isset($data['moveExisting'])) {
+            $id = packingId($data['moveExisting']);
+            foreach ($matches as $match) {
+                if ($match['id'] === $id && $match['category_id'] !== $category) {
+                    $this->moveItem($id, $category);
+                    return;
+                }
+            }
+            throw new RequestError('Der vorhandene Artikel kann nicht mehr verschoben werden.', 409);
+        }
+        if ($matches && ($data['allowDuplicate'] ?? false) !== true) {
+            throw new PackingDuplicate($matches);
+        }
+        $this->insertItem($category, $name, $quantity, $note, false);
+    }
+
+    private function insertGroup(string $list, array $group, bool $reset, ?int $order = null): void
+    {
+        $category = $this->insertCategory($list, $group['name'], $order);
+        foreach ($group['items'] as $item) {
+            $this->insertItem($category, $item['name'], $item['quantity'], $item['note'], !$reset && $item['packed']);
+        }
+    }
+
+    private function copyToList(string $action, string $source, array $data): void
+    {
+        $target = $this->listRow($data['targetList'] ?? null)['id'];
+        if ($target === $source) {
+            throw new RequestError('Wähle eine andere Liste als Ziel.', 422);
+        }
+        if ($action === 'copy-category') {
+            $id = $this->category($source, $data['category'] ?? null);
+            foreach ($this->details($source)['categories'] as $group) {
+                if ($group['id'] === $id) {
+                    $this->insertGroup($target, $group, true);
+                    break;
+                }
+            }
+        } else {
+            $item = $this->itemRow($source, $data['item'] ?? null);
+            $targetGroup = $data['targetCategory'] ?? null;
+            $category = $targetGroup === null
+                ? $this->insertCategory($target, $item['category'])
+                : $this->category($target, $targetGroup);
+            // Copying is independent of the source; a conflict can only be resolved by explicit duplication.
+            unset($data['moveExisting']);
+            $this->addItem($target, $category, $item['name'], (int) $item['quantity'], $item['note'], $data);
+        }
+        $this->touchList($target);
+    }
+
+    private function touchList(string $id): void
+    {
+        query($this->db, 'UPDATE packing_lists SET revision = revision + 1 WHERE id = ?', [$id]);
     }
 
     private function insertList(string $name): string
@@ -139,10 +266,7 @@ final class PackingStore
     {
         $id = $this->insertList($list['name']);
         foreach ($list['categories'] as $order => $category) {
-            $categoryId = $this->insertCategory($id, $category['name'], $order);
-            foreach ($category['items'] as $item) {
-                $this->insertItem($categoryId, $item['name'], $item['quantity'], $item['note'], !$reset && $item['packed']);
-            }
+            $this->insertGroup($id, $category, $reset, $order);
         }
         return $id;
     }
@@ -219,6 +343,13 @@ final class PackingStore
             case 'move-category':
                 $this->reorder($id, $this->category($id, $data['category'] ?? null), $data);
                 break;
+            case 'copy-item':
+            case 'copy-category':
+                $this->copyToList($action, $id, $data);
+                return ['id' => $id];
+            case 'move-item':
+                $this->moveItem($this->item($id, $data['item'] ?? null), $this->category($id, $data['category'] ?? null));
+                break;
             case 'create-item':
             case 'edit-item':
                 $category = $this->category($id, $data['category'] ?? null);
@@ -226,7 +357,7 @@ final class PackingStore
                 $quantity = packingQuantity(array_key_exists('quantity', $data) ? $data['quantity'] : 1);
                 $note = packingNote(array_key_exists('note', $data) ? $data['note'] : '');
                 if ($action === 'create-item') {
-                    $this->insertItem($category, $name, $quantity, $note, false);
+                    $this->addItem($id, $category, $name, $quantity, $note, $data);
                 } else {
                     $item = $this->item($id, $data['item'] ?? null);
                     query($this->db, 'UPDATE items SET category_id = ?, name = ?, quantity = ?, note = ?, revision = revision + 1 WHERE id = ?',
@@ -248,7 +379,7 @@ final class PackingStore
             default:
                 throw new RequestError('Unbekannte Aktion.', 400);
         }
-        query($this->db, 'UPDATE packing_lists SET revision = revision + 1 WHERE id = ?', [$id]);
+        $this->touchList($id);
         return ['id' => $id];
     }
 }

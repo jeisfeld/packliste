@@ -95,6 +95,73 @@ def edit_checks(admin, member, second_session):
     detail(admin, clone, 404)
 
 
+def organization_checks(admin, member):
+    source = post(admin, "create-list", name="Quelle")["id"]
+    target = post(admin, "create-list", name="Ziel")["id"]
+    other = overview(member)[0]["id"]
+    other_group = detail(member, other)["categories"][0]["id"]
+    for name in (" Kleidung ", "Andere Gruppe"):
+        post(admin, "create-category", list=source, name=name)
+    post(admin, "create-category", list=target, name="KLEIDUNG")
+    original, alternative = detail(admin, source)["categories"]
+    dest = detail(admin, target)["categories"][0]
+
+    post(admin, "create-item", list=source, category=original["id"], name="Mütze", quantity=2, note="Warme Variante")
+    item = detail(admin, source)["categories"][0]["items"][0]
+    post(admin, "pack-item", list=source, item=item["id"], packed=True)
+    conflict = post(admin, "create-item", 409, list=source, category=alternative["id"], name=" MÜTZE ")
+    assert [(match["id"], match["category_id"]) for match in conflict["matches"]] == [(item["id"], original["id"])]
+    assert detail(admin, source)["categories"][1]["items"] == []
+    post(admin, "create-item", list=source, category=alternative["id"], name="MÜTZE", moveExisting=item["id"])
+    moved = detail(admin, source)["categories"][1]["items"][0]
+    assert (moved["id"], moved["quantity"], moved["note"], moved["packed"]) == (item["id"], 2, "Warme Variante", True)
+    post(admin, "move-item", list=source, item=item["id"], category=original["id"])
+    post(admin, "move-item", 404, list=source, item=item["id"], category=other_group)
+
+    post(admin, "create-item", list=source, category=alternative["id"], name="mütze", allowDuplicate=True)
+    duplicated = detail(admin, source)["duplicates"]
+    assert len(duplicated) == 1
+    assert {match["category"] for match in duplicated[0]} == {" Kleidung ", "Andere Gruppe"}
+    post(admin, "create-item", 409, list=source, category=original["id"], name="Mütze")
+
+    post(admin, "copy-item", list=source, item=item["id"], targetList=target, targetCategory=dest["id"])
+    copied = detail(admin, target)["categories"][0]["items"][0]
+    assert copied["id"] != item["id"]
+    assert (copied["quantity"], copied["note"], copied["packed"]) == (2, "Warme Variante", False)
+    post(admin, "copy-item", 409, list=source, item=item["id"], targetList=target)
+    assert len(detail(admin, target)["categories"]) == 1
+    post(admin, "copy-item", 404, list=source, item=item["id"], targetList=other, targetCategory=other_group)
+    post(admin, "copy-item", 404, list=source, item=item["id"], targetList=target, targetCategory=other_group)
+    post(admin, "copy-category", 404, list=source, category=other_group, targetList=target)
+    post(admin, "copy-category", 404, list=source, category=original["id"], targetList=other)
+    post(admin, "copy-category", list=source, category=original["id"], targetList=target)
+    groups = detail(admin, target)["categories"]
+    assert len(groups) == 2 and groups[1]["id"] != original["id"]
+    assert groups[1]["items"][0]["note"] == item["note"] and not groups[1]["items"][0]["packed"]
+    copied_group_item = groups[1]["items"][0]["id"]
+    post(admin, "copy-item", list=source, item=item["id"], targetList=target, targetCategory=dest["id"], allowDuplicate=True)
+
+    catalog = detail(admin, "all")
+    assert catalog["id"] == "all"
+    unified = next(group for group in catalog["categories"] if group["name"].strip().lower() == "kleidung")
+    hat = next(entry for entry in unified["items"] if entry["name"].lower() == "mütze")
+    assert {occurrence["list"] for occurrence in hat["sources"]} == {source, target}
+    assert [occurrence["packed"] for occurrence in hat["sources"]].count(True) == 1
+    assert len(hat["sources"]) == 4 and hat["packed"] is False
+    assert sum(entry["name"].lower() == "mütze" for entry in unified["items"]) == 1
+    assert any(group["name"] == "Andere Gruppe" and group["items"][0]["name"] == "mütze" for group in catalog["categories"])
+    assert "Warme Variante" not in json.dumps(detail(member, "all"))
+    post(admin, "delete-list", 404, list="all")
+
+    empty = post(admin, "create-list", name="Leeres Ziel")["id"]
+    post(admin, "copy-item", list=source, item=item["id"], targetList=empty)
+    new_group = detail(admin, empty)["categories"][0]
+    assert new_group["name"] == original["name"] and new_group["items"][0]["name"] == item["name"]
+    post(admin, "pack-item", list=target, item=copied_group_item, packed=True)
+    post(admin, "reset-list", list=target)
+    assert detail(admin, source)["categories"][0]["items"][0]["packed"] is True
+
+
 def exchange_checks(browser, execute_sql):
     original = {
         "schemaVersion": 1,
@@ -173,5 +240,6 @@ def run_packing_checks(browser_factory, admin, member, execute_sql, admin_passwo
     second = browser_factory()
     second.login("admin_test", admin_password, remember=False)
     edit_checks(admin, member, second)
+    organization_checks(admin, member)
     exchange_checks(member, execute_sql)
     print("Listen-, Eigentümer- und Datenaustauschtests bestanden")

@@ -85,6 +85,7 @@ try {
             <button type="button" id="new-list">Neue Liste</button>
             <button type="button" id="import-lists" class="secondary">Importieren</button>
           </div>
+          <button type="button" class="secondary" id="all-items">Alle Artikel</button>
           <ul id="packing-lists"></ul>
           <details id="export-all" hidden>
             <summary>Alle exportieren</summary>
@@ -107,6 +108,7 @@ try {
         <form method="dialog">
           <h2 id="editor-heading"></h2>
           <div id="editor-fields"></div>
+          <div id="editor-conflicts" hidden></div>
           <p class="feedback" aria-live="polite"></p>
           <div class="packing-actions">
             <button type="submit">Speichern</button>

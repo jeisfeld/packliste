@@ -94,3 +94,27 @@ textarea, select { font: inherit; color: inherit; border: 1px solid #819893; bor
 #import-preview { max-height: 45vh; overflow: auto; overflow-wrap: anywhere; }
 #import-preview ul { padding-inline-start: 1.25rem; }
 #import-preview summary { font-weight: 500; }
+
+#all-items { margin-top: .35rem; width: 100%; text-align: left; }
+#all-items[aria-current=true] { color: #fff; background: var(--accent); }
+.packing-group-header h3 { flex: 1 1 auto; }
+.group-toggle.secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .4rem;
+  padding: .2rem .25rem;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+.group-toggle:hover { text-decoration: underline; }
+.group-chevron { flex: none; }
+.group-count { color: #475e58; font-weight: 400; white-space: normal; }
+.catalog-item { border-top: 1px solid var(--border); }
+.catalog-sources, .duplicate-summary ul, #editor-conflicts ul { margin-block: .2rem .5rem; padding-inline-start: 1.25rem; }
+.catalog-sources li { margin-bottom: .35rem; }
+.catalog-sources .packing-note { margin: .25rem 0 0; }
+#editor-conflicts li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .4rem; overflow-wrap: anywhere; }
