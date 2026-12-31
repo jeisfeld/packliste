@@ -150,7 +150,16 @@ textarea, select { font: inherit; color: inherit; border: 1px solid #819893; bor
 .packing-detail-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: .35rem; }
 .packing-detail-heading > h1 { min-width: 0; align-self: center; }
 .packing-heading-tools { flex: none; flex-wrap: nowrap; gap: .25rem; }
-.packing-heading-tools button[data-focus=refresh-list] { min-width: 44px; padding-inline: .35rem; font-size: 1.15rem; }
+.packing-heading-tools button[data-focus=refresh-list] {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 1.65rem;
+  line-height: 1;
+}
 .export-menu { flex-shrink: 0; }
 .export-menu:not([open]) > summary { min-height: 36px; }
 .export-menu[open] { position: relative; }
