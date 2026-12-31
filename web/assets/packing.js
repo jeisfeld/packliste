@@ -43,6 +43,8 @@ window.packingWorkspace = (() => {
     let cacheEnabled = false;
     let syncing;
     let syncMessage = '';
+    let waitingNotice = false;
+    let waitingTimer;
 
     function setBusy(value) {
         busy = value;
@@ -113,12 +115,30 @@ window.packingWorkspace = (() => {
         window.dispatchEvent(new Event(`packliste:${event}`));
     }
 
+    function clearWaitingNotice() {
+        window.clearTimeout(waitingTimer);
+        waitingTimer = undefined;
+        waitingNotice = false;
+    }
+
     async function updateSyncStatus() {
         const token = generation;
         const {pending, dropped} = cacheEnabled ? await storage.syncStatus(owner).catch(() => ({})) : {};
         if (token !== generation) return;
+        if (!pending) {
+            clearWaitingNotice();
+        } else if (offline) {
+            waitingNotice = true;
+        } else if (!waitingNotice && waitingTimer === undefined) {
+            waitingTimer = window.setTimeout(() => {
+                waitingTimer = undefined;
+                if (token !== generation) return;
+                waitingNotice = true;
+                updateSyncStatus();
+            }, 750);
+        }
         const connection = offline ? 'Offline · nur Häkchen können geändert werden.' : '';
-        const waiting = pending ? `${pending} ${pending === 1 ? 'Änderung wartet' : 'Änderungen warten'} auf Synchronisierung.` : '';
+        const waiting = pending && waitingNotice ? `${pending} ${pending === 1 ? 'Änderung wartet' : 'Änderungen warten'} auf Synchronisierung.` : '';
         const notice = dropped
             ? `${dropped} ${dropped === 1 ? 'Änderung konnte' : 'Änderungen konnten'} nicht übernommen werden. Artikel oder Liste nicht mehr vorhanden.`
             : '';
@@ -154,10 +174,10 @@ window.packingWorkspace = (() => {
                         false, verified.csrf);
                 });
                 if (token !== generation) return;
-                syncMessage = dropped ? '' : 'Häkchen synchronisiert.';
+                syncMessage = !dropped && waitingNotice ? 'Häkchen synchronisiert.' : '';
                 if (!busy) {
                     const focused = document.activeElement?.dataset.focus;
-                    await select(list?.id ?? overviewId, false, false);
+                    await select(list?.id ?? overviewId, false, {sync: false, announce: false});
                     if (focused && token === generation) focus(focused);
                 }
             } catch (error) {
@@ -280,15 +300,15 @@ window.packingWorkspace = (() => {
         (control ?? currentHeading())?.focus({preventScroll: true});
     }
 
-    async function select(id, focusHeading = true, sync = true) {
+    async function select(id, focusHeading = true, {sync = true, announce = true} = {}) {
         if (busy) return;
         const token = generation;
         setBusy(true);
-        status.textContent = 'Listen werden geladen …';
+        if (announce) status.textContent = 'Listen werden geladen …';
         try {
             await refresh(id, token);
             if (token === generation) {
-                status.textContent = '';
+                if (announce) status.textContent = '';
                 if (focusHeading) currentHeading()?.focus();
             }
         } catch (error) {
@@ -308,7 +328,8 @@ window.packingWorkspace = (() => {
         setBusy(true);
         const {key, dialog, selectResult = true, message = 'Gespeichert.', edit = false} = options;
         const feedback = dialog?.querySelector('.feedback');
-        status.textContent = 'Wird gespeichert …';
+        const silent = payload.action === 'pack-item';
+        status.textContent = silent ? '' : 'Wird gespeichert …';
         if (feedback) feedback.textContent = 'Wird gespeichert …';
         let saved = false;
         try {
@@ -322,7 +343,7 @@ window.packingWorkspace = (() => {
             const id = selectResult ? (result.id ?? result.ids?.[0] ?? list?.id) : list?.id;
             await refresh(id, token);
             if (token === generation) {
-                status.textContent = message;
+                status.textContent = silent ? '' : message;
                 if (edit || payload.action === 'import' || payload.action === 'delete-list') currentHeading()?.focus();
                 else focus(key);
             }
@@ -1169,6 +1190,8 @@ window.packingWorkspace = (() => {
             if (!sameUser) this.reset();
             else {
                 generation++;
+                window.clearTimeout(waitingTimer);
+                waitingTimer = undefined;
                 setBusy(false);
             }
             owner = username;
@@ -1189,6 +1212,7 @@ window.packingWorkspace = (() => {
             owner = null;
             offline = false;
             cacheEnabled = false;
+            clearWaitingNotice();
             syncMessage = '';
             syncStatus.textContent = '';
             syncStatus.hidden = true;

@@ -42,8 +42,6 @@ details form { margin-top: .75rem; }
 #accounts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; border-bottom: 1px solid var(--border); padding-block: .65rem; }
 #accounts strong, .metadata { display: block; overflow-wrap: anywhere; }
 
-#packing-status { margin: .2rem 0 .4rem; }
-#packing-status:empty { margin-bottom: .45rem; }
 #packing-overview, #packing-list { min-width: 0; padding: clamp(.65rem, 2vw, 1.15rem); }
 #packing-lists { max-height: min(60vh, 32rem); overflow: auto; }
 #no-packing-lists { margin-top: .5rem; }
@@ -196,14 +194,30 @@ textarea, select { font: inherit; color: inherit; border: 1px solid #819893; bor
 #duplicates-results li { margin-bottom: .3rem; overflow-wrap: anywhere; }
 #duplicates-results button { text-align: left; overflow-wrap: anywhere; }
 
-#sync-status {
-  margin: 0 0 .45rem;
+#workspace { padding-block-end: 4.5rem; }
+.packing-notices {
+  position: fixed;
+  inset-inline-end: .5rem;
+  inset-block-end: max(.5rem, env(safe-area-inset-bottom));
+  z-index: 3;
+  display: grid;
+  justify-items: end;
+  max-width: min(28rem, calc(100vw - 1rem));
+  pointer-events: none;
+}
+.packing-notices p { margin: 0; }
+.packing-notices p:not(:empty) {
+  margin-top: .25rem;
   padding: .3rem .6rem;
+  border: 1px solid var(--border);
   border-inline-start: 3px solid var(--accent);
+  border-radius: .35rem;
   background: #e6f0ed;
   color: #233e39;
   font-size: .9rem;
+  overflow-wrap: anywhere;
 }
+.packing-notices button { pointer-events: auto; }
 
 .offline-view .packing-list-entry { grid-template-columns: minmax(0, 1fr); }
 
