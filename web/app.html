@@ -26,6 +26,7 @@
           <button type="button" id="duplicate-report" hidden>Dubletten finden</button>
           <button type="button" id="open-admin" hidden>Benutzerverwaltung</button>
           <button type="button" id="open-password" hidden>Passwort ändern</button>
+          <button type="button" id="open-settings" hidden>Einstellungen</button>
           <button type="button" id="install-app" hidden>Installieren</button>
           <button type="button" id="logout" hidden>Abmelden</button>
         </div>
@@ -93,6 +94,22 @@
         </details>
       </section>
       <section id="packing-list" class="card" aria-labelledby="list-heading" hidden></section>
+      <dialog id="packing-settings" aria-labelledby="packing-settings-heading">
+        <form method="dialog">
+          <h2 id="packing-settings-heading">Einstellungen</h2>
+          <label for="hide-delay">Abgehakte Artikel ausblenden</label>
+          <select id="hide-delay" aria-describedby="hide-delay-hint">
+            <option value="0">Sofort</option>
+            <option value="1">Nach 1 Sekunde</option>
+            <option value="2">Nach 2 Sekunden</option>
+            <option value="3">Nach 3 Sekunden</option>
+            <option value="4">Nach 4 Sekunden</option>
+            <option value="5" selected>Nach 5 Sekunden</option>
+          </select>
+          <p id="hide-delay-hint" class="hint">Gilt für „Nur offene anzeigen“.</p>
+          <button type="submit" class="secondary">Schließen</button>
+        </form>
+      </dialog>
       <dialog id="item-actions" aria-labelledby="item-actions-heading">
         <h2 id="item-actions-heading"></h2>
         <div class="packing-actions"></div>

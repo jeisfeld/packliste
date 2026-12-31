@@ -7,6 +7,7 @@ const statusMessage = document.querySelector('#status');
 const logout = document.querySelector('#logout');
 const menu = document.querySelector('#main-menu');
 const menuPanel = menu.querySelector('.main-menu-panel');
+const settingsOpen = document.querySelector('#open-settings');
 const menuToggle = menu.querySelector('summary');
 const adminOpen = document.querySelector('#open-admin');
 const passwordOpen = document.querySelector('#open-password');
@@ -49,8 +50,8 @@ adminOpen.addEventListener('click', () => {
     admin.showModal();
 });
 passwordOpen.addEventListener('click', () => passwordDialog.showModal());
-for (const dialog of [admin, passwordDialog]) {
-    dialog.addEventListener('close', () => {
+for (const dialog of [admin, passwordDialog, document.querySelector('#packing-settings')]) {
+    dialog?.addEventListener('close', () => {
         if (!menu.hidden && document.activeElement === document.body) menuToggle.focus();
     });
 }
@@ -100,6 +101,7 @@ async function showOffline() {
     login.hidden = true;
     workspace.hidden = !username;
     document.querySelector('#open-overview').hidden = !username;
+    if (settingsOpen) settingsOpen.hidden = !username;
     document.querySelector('#identity').textContent = username ? `Angemeldet als ${username}` : '';
     if (username) {
         window.packingWorkspace.open(username, false, {offline: true, cache: true});
@@ -149,6 +151,7 @@ async function update(message = '', focus = false) {
     workspace.hidden = state.user === null;
     logout.hidden = state.user === null;
     adminOpen.hidden = state.user?.role !== 'admin';
+    if (settingsOpen) settingsOpen.hidden = !username;
     for (const id of ['open-overview', 'open-password', 'import-lists', 'duplicate-report']) {
         document.querySelector(`#${id}`).hidden = state.user === null;
     }

@@ -3,10 +3,14 @@
 window.packingWorkspace = (() => {
     const endpoint = 'api/lists.php';
     const overviewId = 'overview';
+    const defaultHideDelay = 5;
     const overviewElement = document.querySelector('#packing-overview');
     const overviewHeading = document.querySelector('#overview-heading');
     const emptyOverview = document.querySelector('#no-packing-lists');
     const openOverview = document.querySelector('#open-overview');
+    const openSettings = document.querySelector('#open-settings');
+    const settings = document.querySelector('#packing-settings');
+    const hideDelayField = settings?.querySelector('#hide-delay');
     const listElement = document.querySelector('#packing-lists');
     const detailElement = document.querySelector('#packing-list');
     const status = document.querySelector('#packing-status');
@@ -36,6 +40,7 @@ window.packingWorkspace = (() => {
     let preferredMode = 'pack';
     let openOnly = false;
     let showItemButtons = false;
+    let hideDelay = defaultHideDelay;
     let busy = false;
     let editorAction;
     let pendingImport;
@@ -51,6 +56,7 @@ window.packingWorkspace = (() => {
     function setBusy(value) {
         busy = value;
         openOverview.disabled = value;
+        if (openSettings) openSettings.disabled = value;
         newList.disabled = value || offline;
         startImport.disabled = value || offline;
     }
@@ -203,6 +209,10 @@ window.packingWorkspace = (() => {
         return !item.packed || recentChecks.get(item.id)?.listId === list.id;
     }
 
+    function remainingUndoTime(entry) {
+        return entry.checkedAt + hideDelay * 1000 - performance.now();
+    }
+
     function expireRecentCheck(id, entry) {
         entry.timer = window.setTimeout(() => {
             if (recentChecks.get(id) !== entry) return;
@@ -213,7 +223,7 @@ window.packingWorkspace = (() => {
             const hadFocus = detailElement.contains(active);
             renderDetail();
             if (hadFocus) focus(active.dataset.focus === `pack-${id}` ? 'filter' : active.dataset.focus);
-        }, Math.max(0, entry.until - performance.now()));
+        }, Math.max(0, remainingUndoTime(entry)));
     }
 
     async function setPacked(item, packed, key) {
@@ -224,9 +234,9 @@ window.packingWorkspace = (() => {
 
         const showPendingUndo = () => {
             clearRecentCheck(item.id);
-            if (!packed || !isPackingMode() || !openOnly || list?.id !== listId
+            if (!packed || hideDelay === 0 || !isPackingMode() || !openOnly || list?.id !== listId
                 || !list.categories.some(group => group.items.some(row => row.id === item.id && row.packed))) return;
-            const entry = {listId, until: performance.now() + 5000};
+            const entry = {listId, checkedAt: performance.now()};
             recentChecks.set(item.id, entry);
             expireRecentCheck(item.id, entry);
         };
@@ -267,12 +277,17 @@ window.packingWorkspace = (() => {
         return offline || preferredMode === 'pack';
     }
 
+    function validHideDelay(value) {
+        return Number.isInteger(value) && value >= 0 && value <= 5;
+    }
+
     function restorePackingOptions() {
         try {
             const saved = JSON.parse(localStorage.getItem(viewStorageKey('packing-options')));
             preferredMode = saved?.mode === 'edit' ? 'edit' : 'pack';
             openOnly = saved?.openOnly === true;
             showItemButtons = saved?.showItemButtons === true;
+            hideDelay = validHideDelay(saved?.hideDelay) ? saved.hideDelay : defaultHideDelay;
         } catch {
             // Use the defaults if browser storage is unavailable or invalid.
         }
@@ -281,11 +296,28 @@ window.packingWorkspace = (() => {
     function rememberPackingOptions() {
         try {
             localStorage.setItem(viewStorageKey('packing-options'), JSON.stringify({
-                mode: preferredMode, openOnly, showItemButtons,
+                mode: preferredMode, openOnly, showItemButtons, hideDelay,
             }));
         } catch {
             // The controls still work for the current session.
         }
+    }
+
+    function changeHideDelay(next) {
+        if (!validHideDelay(next) || next === hideDelay) return;
+        hideDelay = next;
+        rememberPackingOptions();
+        let refreshDetail = false;
+        for (const [id, entry] of recentChecks) {
+            if (remainingUndoTime(entry) <= 0) {
+                clearRecentCheck(id);
+                if (list?.id === entry.listId) refreshDetail = true;
+            } else {
+                window.clearTimeout(entry.timer);
+                expireRecentCheck(id, entry);
+            }
+        }
+        if (refreshDetail && openOnly && isPackingMode()) renderDetail();
     }
 
     function preferMode(next) {
@@ -1266,6 +1298,13 @@ window.packingWorkspace = (() => {
     }
     document.querySelector('#duplicate-report').addEventListener('click', showDuplicateReport);
     openOverview.addEventListener('click', () => select(overviewId));
+    if (settings && hideDelayField) {
+        openSettings?.addEventListener('click', () => {
+            hideDelayField.value = String(hideDelay);
+            settings.showModal();
+        });
+        hideDelayField.addEventListener('change', () => changeHideDelay(Number(hideDelayField.value)));
+    }
     const refreshOverview = document.querySelector('#refresh-overview');
     refreshOverview?.addEventListener('click', refreshNow);
     detailElement.addEventListener('pointerdown', event => activePointers.add(event.pointerId));
@@ -1378,7 +1417,9 @@ window.packingWorkspace = (() => {
             preferredMode = 'pack';
             openOnly = false;
             showItemButtons = false;
+            hideDelay = defaultHideDelay;
             status.textContent = '';
+            if (settings?.open) settings.close();
             for (const dialog of [editor, importDialog, itemActions, reportDialog]) if (dialog.open) dialog.close();
             editorFields.replaceChildren();
             collapsedGroups.clear();
