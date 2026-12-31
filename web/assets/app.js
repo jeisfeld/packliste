@@ -208,7 +208,7 @@ async function update(message = '', focus = false) {
 function bindForm(selector, action, message, focus = false) {
     const form = document.querySelector(selector);
     const feedback = form.querySelector('.feedback');
-    const button = form.querySelector('button');
+    const button = form.querySelector('button[type=submit]');
     form.addEventListener('submit', async event => {
         event.preventDefault();
         if (action === 'change-password' && !await mayDiscardPending()) return;
@@ -232,6 +232,19 @@ function bindForm(selector, action, message, focus = false) {
             button.disabled = false;
         }
     });
+}
+
+const loginPassword = document.querySelector('#login-password');
+const toggleLoginPassword = document.querySelector('#toggle-login-password');
+
+if (loginPassword && toggleLoginPassword) {
+    const setVisible = visible => {
+        loginPassword.type = visible ? 'text' : 'password';
+        toggleLoginPassword.textContent = visible ? 'Verbergen' : 'Anzeigen';
+        toggleLoginPassword.setAttribute('aria-label', visible ? 'Passwort verbergen' : 'Passwort anzeigen');
+    };
+    toggleLoginPassword.addEventListener('click', () => setVisible(loginPassword.type === 'password'));
+    login.querySelector('form').addEventListener('submit', () => setVisible(false));
 }
 
 bindForm('#setup form', 'setup-admin', 'Administratorkonto angelegt. Du kannst dich jetzt anmelden.', true);

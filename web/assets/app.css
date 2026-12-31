@@ -18,6 +18,9 @@ h1, h2, h3 { line-height: 1.2; margin: 0 0 .85rem; }
 h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: -.025em; }
 .card { background: #fff; border: 1px solid var(--border); border-radius: .85rem; padding: clamp(1rem, 4vw, 1.75rem); margin-block: 0 1rem; }
 .login { max-width: 28rem; margin-inline: auto; }
+.login-password { display: grid; gap: .3rem; }
+.login-password-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
+.login-password-row button { padding-inline: .5rem; }
 .account, .hint, .empty, .metadata { color: #475e58; }
 .account { margin: 0 0 .35rem; }
 .hint { margin: 0; font-size: .9rem; }
