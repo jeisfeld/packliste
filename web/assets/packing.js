@@ -44,6 +44,8 @@ window.packingWorkspace = (() => {
     let syncing;
     let syncMessage = '';
     let waitingNotice = false;
+    let polling = false;
+    const activePointers = new Set();
     let waitingTimer;
 
     function setBusy(value) {
@@ -310,6 +312,7 @@ window.packingWorkspace = (() => {
             if (token === generation) {
                 if (announce) status.textContent = '';
                 if (focusHeading) currentHeading()?.focus();
+                return true;
             }
         } catch (error) {
             if (token === generation) status.textContent = error.message;
@@ -319,6 +322,64 @@ window.packingWorkspace = (() => {
                 await updateSyncStatus();
                 if (sync) synchronize();
             }
+        }
+    }
+
+    function canPoll() {
+        return owner && list && list.id !== 'all' && !document.hidden && !offline && !busy && !syncing && !activePointers.size
+            && !document.querySelector('dialog[open], #main-menu[open]')
+            && !detailElement.querySelector('details[open]');
+    }
+
+    async function pollList() {
+        if (polling || !canPoll()) return;
+        const previous = list;
+        const token = generation;
+        const stillCurrent = () => token === generation && list === previous && canPoll();
+        polling = true;
+        try {
+            const response = await request({list: previous.id, revision: previous.revision});
+            if (!stillCurrent()) return;
+            csrf = response.csrf;
+            if (response.unchanged) return;
+
+            let updated = response.list;
+            if (cacheEnabled) {
+                try {
+                    // Overlay queued Häkchen even when the response comes from another device.
+                    updated = await storage.saveList(owner, updated);
+                } catch {
+                    return;
+                }
+            }
+            if (!stillCurrent()) return;
+            const active = document.activeElement;
+            const hadFocus = detailElement.contains(active);
+            list = updated;
+            renderDetail();
+            if (hadFocus) focus(active.dataset.focus);
+        } catch (error) {
+            if (error.status === 404 && stillCurrent()) {
+                await select(overviewId, false, {announce: false});
+                if (token === generation) status.textContent = 'Diese Liste ist nicht mehr verfügbar.';
+            }
+            // The next check retries transient failures without interrupting packing.
+        } finally {
+            polling = false;
+        }
+    }
+
+    async function refreshNow() {
+        if (busy || offline) return;
+        const token = generation;
+        synchronize();
+        if (syncing) await syncing;
+        if (token !== generation || busy || offline) return;
+        const focused = document.activeElement?.dataset.focus;
+        const refreshed = await select(list?.id ?? overviewId, false, {announce: false});
+        if (refreshed && token === generation) {
+            status.textContent = 'Ansicht aktualisiert.';
+            if (focused) focus(focused);
         }
     }
 
@@ -758,6 +819,7 @@ window.packingWorkspace = (() => {
     function renderOverview() {
         listElement.replaceChildren();
         newList.hidden = offline;
+        if (refreshOverview) refreshOverview.hidden = offline;
         allItems.hidden = offline;
         allExports.hidden = offline || lists.length === 0;
         emptyOverview.hidden = lists.length > 0;
@@ -964,7 +1026,14 @@ window.packingWorkspace = (() => {
         title.tabIndex = -1;
         const heading = element('div', undefined, 'packing-detail-heading');
         heading.append(title);
-        if (!offline && list.id !== 'all') heading.append(exportMenu(list.id));
+        if (!offline) {
+            const refreshButton = button('↻', refreshNow, {label: 'Aktualisieren', key: 'refresh-list'});
+            refreshButton.title = 'Aktualisieren';
+            const tools = actions(refreshButton);
+            tools.classList.add('packing-heading-tools');
+            if (list.id !== 'all') tools.append(exportMenu(list.id));
+            heading.append(tools);
+        }
         detailElement.append(heading);
         if (list.id === 'all') {
             renderAllItems();
@@ -1123,6 +1192,17 @@ window.packingWorkspace = (() => {
     }
     document.querySelector('#duplicate-report').addEventListener('click', showDuplicateReport);
     openOverview.addEventListener('click', () => select(overviewId));
+    const refreshOverview = document.querySelector('#refresh-overview');
+    refreshOverview?.addEventListener('click', refreshNow);
+    detailElement.addEventListener('pointerdown', event => activePointers.add(event.pointerId));
+    for (const kind of ['pointerup', 'pointercancel']) {
+        window.addEventListener(kind, event => activePointers.delete(event.pointerId), true);
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) activePointers.clear();
+        else pollList();
+    });
+    window.setInterval(pollList, 10000);
     allItems.addEventListener('click', () => select('all'));
     newList.addEventListener('click', () => editName('Neue Liste', '',
         {action: 'create-list'}, {edit: true}));

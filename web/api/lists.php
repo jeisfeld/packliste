@@ -41,6 +41,14 @@ try {
             if ($listId === null) {
                 jsonResponse(['lists' => $store->summaries(), 'csrf' => $csrf]);
             }
+            $revision = $_GET['revision'] ?? null;
+            if ($revision !== null && $listId !== 'all') {
+                if (!is_string($revision) || !preg_match('/\A[0-9]{1,10}\z/', $revision)) {
+                    throw new RequestError('Ungültige Listenrevision.', 422);
+                }
+                $updated = transaction($db, static fn () => $store->detailsSince($listId, $revision));
+                jsonResponse($updated === null ? ['unchanged' => true, 'csrf' => $csrf] : ['list' => $updated, 'csrf' => $csrf]);
+            }
             $list = transaction($db, static fn () => $listId === 'all' ? $store->allItems() : $store->details($listId));
             jsonResponse(['list' => $list, 'csrf' => $csrf]);
         }

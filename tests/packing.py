@@ -56,6 +56,13 @@ def edit_checks(admin, member, second_session):
     revision = detail(second_session, list_id)["revision"]
     post(admin, "pack-item", list=list_id, item=item["id"], packed=True)
     assert detail(second_session, list_id)["revision"] == revision
+    poll_path = ENDPOINT + "?" + urlencode({"list": list_id, "revision": revision})
+    unchanged = second_session.call(poll_path)
+    assert unchanged["unchanged"] is True and "list" not in unchanged
+    post(admin, "pack-item", list=list_id, item=item["id"], packed=False)
+    updated = second_session.call(poll_path)["list"]
+    assert updated["revision"] > revision and updated["categories"][0]["items"][0]["packed"] is False
+    post(admin, "pack-item", list=list_id, item=item["id"], packed=True)
 
     member_list = post(member, "create-list", name="Nur für mich")["id"]
     post(member, "create-category", list=member_list, name="Privat")
@@ -63,6 +70,7 @@ def edit_checks(admin, member, second_session):
     assert [entry["id"] for entry in overview(member)] == [member_list]
     assert member_list not in [entry["id"] for entry in overview(admin)]
     detail(member, list_id, 404)
+    member.call(poll_path, expected=404)
     detail(admin, member_list, 404)
     export(member, "json", list_id, 404)
     export(admin, "csv", member_list, 404)

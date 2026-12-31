@@ -106,7 +106,17 @@ final class PackingStore
 
     public function details(mixed $id): array
     {
+        return $this->listDetails($this->listRow($id));
+    }
+
+    public function detailsSince(mixed $id, string $revision): ?array
+    {
         $list = $this->listRow($id);
+        return (string) $list['revision'] === $revision ? null : $this->listDetails($list);
+    }
+
+    private function listDetails(array $list): array
+    {
         $categories = [];
         foreach (query($this->db, 'SELECT id, name, revision FROM categories WHERE list_id = ? ORDER BY sort_order, id',
             [$list['id']]) as $category) {

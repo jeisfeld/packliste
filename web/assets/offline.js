@@ -92,6 +92,8 @@ window.packlisteOffline = (() => {
 
         async saveList(user, list) {
             return own('readwrite', user, async tables => {
+                const cached = await result(tables.lists.get(list.id));
+                if (cached && Number(cached.revision) > Number(list.revision)) return cached;
                 for (const pending of await result(tables.changes.getAll())) {
                     if (pending.list === list.id) {
                         const item = itemIn(list, pending.item);

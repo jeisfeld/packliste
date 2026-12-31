@@ -23,6 +23,10 @@ Eine ausgewählte Liste füllt den Arbeitsbereich. Über **☰ → Meine Packlis
 
 Öffne die HTTPS-Adresse der Packliste in Chrome. Tippe im Hauptmenü auf **Installieren** oder auf **⋮ → App installieren** bzw. **Zum Startbildschirm hinzufügen** im Browser und bestätige. Danach lässt sich Packliste über das App-Symbol starten. Das Hauptmenü enthält außerdem **Passwort ändern**, **Abmelden** und für Administratoren **Benutzerverwaltung**. Das Manifest und der Service Worker müssen mit dem restlichen Inhalt von `web/` hochgeladen werden. Die App speichert keine privaten Listen im Service Worker.
 
+### Auf mehreren Geräten packen
+
+Eine geöffnete Liste wird online im sichtbaren Fenster etwa alle zehn Sekunden auf Änderungen geprüft. Mit **Aktualisieren** kannst du sofort nachsehen. Die automatische Prüfung pausiert, solange ein Dialog geöffnet ist. Ausstehende lokale Häkchen bleiben auch beim Abrufen anderer Änderungen erhalten.
+
 ### Offline packen
 
 Melde dich mit **Auf diesem Gerät angemeldet bleiben** an und öffne online die Liste, die du unterwegs brauchst. Beim ersten Onlinebesuch lädt die App auch die Dateien für den Offline-Start. Danach kannst du diese Liste ohne Verbindung öffnen und Häkchen setzen oder entfernen. Die Übersicht zeigt offline die auf diesem Gerät gespeicherten Listen. Andere Bearbeitungen, Import und Export sind online verfügbar.
