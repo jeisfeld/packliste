@@ -192,18 +192,57 @@ window.packingWorkspace = (() => {
         })();
     }
 
+    const recentChecks = new Map();
+
+    function clearRecentCheck(id) {
+        window.clearTimeout(recentChecks.get(id)?.timer);
+        recentChecks.delete(id);
+    }
+
+    function showAsOpen(item) {
+        return !item.packed || recentChecks.get(item.id)?.listId === list.id;
+    }
+
+    function expireRecentCheck(id, entry) {
+        entry.timer = window.setTimeout(() => {
+            if (recentChecks.get(id) !== entry) return;
+            recentChecks.delete(id);
+            if (list?.id !== entry.listId || !openOnly || mode !== 'pack'
+                || !list.categories.some(group => group.items.some(item => item.id === id && item.packed))) return;
+            const active = document.activeElement;
+            const hadFocus = detailElement.contains(active);
+            renderDetail();
+            if (hadFocus) focus(active.dataset.focus === `pack-${id}` ? 'filter' : active.dataset.focus);
+        }, Math.max(0, entry.until - performance.now()));
+    }
+
     async function setPacked(item, packed, key) {
         if (busy) return;
-        if (!cacheEnabled) {
-            await save({action: 'pack-item', list: list.id, item: item.id, packed}, {key});
-            return;
-        }
+        const listId = list.id;
+        const undoing = !packed ? recentChecks.get(item.id) : null;
+        if (undoing) window.clearTimeout(undoing.timer);
+
+        const showPendingUndo = () => {
+            clearRecentCheck(item.id);
+            if (!packed || mode !== 'pack' || !openOnly || list?.id !== listId
+                || !list.categories.some(group => group.items.some(row => row.id === item.id && row.packed))) return;
+            const entry = {listId, until: performance.now() + 5000};
+            recentChecks.set(item.id, entry);
+            expireRecentCheck(item.id, entry);
+        };
+
         const token = generation;
-        setBusy(true);
+        const useCache = cacheEnabled;
+        if (useCache) setBusy(true);
         try {
-            const cached = await storage.queue(owner, list.id, item.id, packed);
+            if (!useCache) {
+                await save({action: 'pack-item', list: listId, item: item.id, packed}, {key, beforeRender: showPendingUndo});
+                return;
+            }
+            const cached = await storage.queue(owner, listId, item.id, packed);
             if (token !== generation) return;
             list = cached;
+            showPendingUndo();
             syncMessage = '';
             renderDetail();
             focus(key);
@@ -212,7 +251,8 @@ window.packingWorkspace = (() => {
         } catch (error) {
             if (token === generation) status.textContent = error.message || 'Das Häkchen konnte nicht gespeichert werden.';
         } finally {
-            if (token === generation) {
+            if (undoing && recentChecks.get(item.id) === undoing) expireRecentCheck(item.id, undoing);
+            if (useCache && token === generation) {
                 setBusy(false);
                 synchronize();
             }
@@ -239,7 +279,7 @@ window.packingWorkspace = (() => {
         }
     }
 
-    async function refresh(id, token) {
+    async function refresh(id, token, beforeRender) {
         if (offline) {
             const saved = await storage.saved(owner);
             if (token !== generation) return;
@@ -287,6 +327,7 @@ window.packingWorkspace = (() => {
         if (token !== generation) return;
         list = current;
         rememberView(current?.id);
+        beforeRender?.();
         render();
     }
 
@@ -387,7 +428,7 @@ window.packingWorkspace = (() => {
         if (busy || offline) return false;
         const token = generation;
         setBusy(true);
-        const {key, dialog, selectResult = true, message = 'Gespeichert.', edit = false} = options;
+        const {key, dialog, selectResult = true, message = 'Gespeichert.', edit = false, beforeRender} = options;
         const feedback = dialog?.querySelector('.feedback');
         const silent = payload.action === 'pack-item';
         status.textContent = silent ? '' : 'Wird gespeichert …';
@@ -402,7 +443,7 @@ window.packingWorkspace = (() => {
             if (edit) mode = 'edit';
             if (dialog) dialog.close();
             const id = selectResult ? (result.id ?? result.ids?.[0] ?? list?.id) : list?.id;
-            await refresh(id, token);
+            await refresh(id, token, beforeRender);
             if (token === generation) {
                 status.textContent = silent ? '' : message;
                 if (edit || payload.action === 'import' || payload.action === 'delete-list') currentHeading()?.focus();
@@ -899,7 +940,7 @@ window.packingWorkspace = (() => {
                     {action: 'delete-category', list: list.id, category: group.id}))));
         }
         const items = element('ul', undefined, 'packing-items');
-        const visible = mode === 'pack' && openOnly ? group.items.filter(item => !item.packed) : group.items;
+        const visible = mode === 'pack' && openOnly ? group.items.filter(showAsOpen) : group.items;
         if (group.items.length === 0 && (mode === 'edit' || !openOnly)) {
             body.append(element('p', 'Keine Artikel.', 'hint'));
         }
@@ -912,6 +953,7 @@ window.packingWorkspace = (() => {
                 const checkbox = element('input');
                 checkbox.type = 'checkbox';
                 checkbox.checked = item.packed;
+                if (openOnly && item.packed) checkbox.title = 'Erneut antippen, um das Häkchen rückgängig zu machen';
                 const key = `pack-${item.id}`;
                 checkbox.dataset.focus = key;
                 checkbox.addEventListener('change', async () => {
@@ -1089,7 +1131,7 @@ window.packingWorkspace = (() => {
         if (!list.categories.length) detailElement.append(element('p', 'Diese Liste enthält noch keine Gruppen.', 'hint'));
         const filtering = mode === 'pack' && openOnly;
         const visibleGroups = list.categories.map((group, index) => ({group, index}))
-            .filter(({group}) => !filtering || group.items.some(item => !item.packed));
+            .filter(({group}) => !filtering || group.items.some(showAsOpen));
         visibleGroups.forEach(({group, index}) => detailElement.append(renderGroup(group, index)));
         if (filtering && list.categories.length && !visibleGroups.length) {
             detailElement.append(element('p', 'Keine offenen Artikel.', 'hint'));
@@ -1293,6 +1335,7 @@ window.packingWorkspace = (() => {
             offline = false;
             cacheEnabled = false;
             clearWaitingNotice();
+            recentChecks.forEach((_, id) => clearRecentCheck(id));
             syncMessage = '';
             syncStatus.textContent = '';
             syncStatus.hidden = true;
