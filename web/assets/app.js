@@ -15,6 +15,13 @@ const admin = document.querySelector('#admin');
 const accountStatus = document.querySelector('#account-status');
 const accountList = document.querySelector('#accounts');
 let csrf = '';
+let currentAccount = null;
+let disconnected = false;
+let recovering = false;
+let connectionVersion = 0;
+const storage = window.packlisteOffline;
+const sessionChannel = typeof BroadcastChannel === 'function'
+    ? new BroadcastChannel(`packliste-session:${new URL('./', location.href).pathname}`) : null;
 
 function updateMenu() {
     menu.hidden = !Array.from(menuPanel.querySelectorAll('button')).some(button => !button.hidden);
@@ -49,11 +56,21 @@ for (const dialog of [admin, passwordDialog]) {
 }
 
 async function request(payload) {
-    const response = await fetch('api/index.php', payload === undefined ? {} : {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
-        body: JSON.stringify(payload),
-    });
+    let response;
+    const signal = AbortSignal.timeout(10000);
+    try {
+        response = await fetch('api/index.php', payload === undefined ? {signal} : {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
+            body: JSON.stringify(payload),
+            signal,
+        });
+        if ([502, 503, 504].includes(response.status)) throw new Error('Server nicht erreichbar.');
+    } catch {
+        const error = new Error('Packliste ist gerade nicht erreichbar.');
+        error.unavailable = true;
+        throw error;
+    }
     let result;
     try {
         result = await response.json();
@@ -66,8 +83,66 @@ async function request(payload) {
     return result;
 }
 
+window.packlisteSession = () => request();
+
+async function showOffline() {
+    const token = ++connectionVersion;
+    const username = await storage.activeUser().catch(() => null);
+    if (token !== connectionVersion) return;
+    disconnected = true;
+    currentAccount = username;
+    for (const id of ['logout', 'open-password', 'import-lists', 'duplicate-report', 'open-admin']) {
+        document.querySelector(`#${id}`).hidden = true;
+    }
+    admin.close();
+    passwordDialog.close();
+    setup.hidden = true;
+    login.hidden = true;
+    workspace.hidden = !username;
+    document.querySelector('#open-overview').hidden = !username;
+    document.querySelector('#identity').textContent = username ? `Angemeldet als ${username}` : '';
+    if (username) {
+        window.packingWorkspace.open(username, false, {offline: true, cache: true});
+        statusMessage.textContent = '';
+    } else {
+        window.packingWorkspace.reset();
+        statusMessage.textContent = 'Offline ist keine Packliste verfügbar. Stelle eine Verbindung her und öffne online eine Liste.';
+    }
+}
+
+async function recover() {
+    if (recovering) return;
+    recovering = true;
+    try {
+        await update();
+    } catch (error) {
+        if (error.unavailable) await showOffline();
+        else statusMessage.textContent = error.message;
+    } finally {
+        recovering = false;
+    }
+}
+
+function mayDiscardPending() {
+    return storage.pending(currentAccount).catch(() => 0).then(count =>
+        !count || window.confirm('Es gibt noch nicht synchronisierte Häkchen. Beim Abmelden werden sie auf diesem Gerät verworfen. Trotzdem fortfahren?'));
+}
+
 async function update(message = '', focus = false) {
+    const token = ++connectionVersion;
     const state = await request();
+    if (token !== connectionVersion) return;
+    const username = state.user?.username ?? null;
+    const previous = await storage.deviceUser().catch(() => null);
+    const pending = previous && (!state.offlineAccess || username !== previous)
+        ? await storage.pending(previous).catch(() => 0) : 0;
+    const switched = Boolean(previous && username && previous !== username);
+    if (token !== connectionVersion) return;
+    const cache = await storage.configure(username, state.offlineAccess).catch(() => false);
+    if (token !== connectionVersion) return;
+    if (switched || (previous && !username && currentAccount)) sessionChannel?.postMessage('changed');
+    disconnected = false;
+    currentAccount = username;
     csrf = state.csrf;
     setup.hidden = !state.setupAvailable;
     login.hidden = state.user !== null || state.setupAvailable;
@@ -120,11 +195,13 @@ async function update(message = '', focus = false) {
         accountList.append(row);
     }
     if (state.user) {
-        window.packingWorkspace.open(state.user.username, focus);
+        window.packingWorkspace.open(username, focus, {cache, csrf});
     } else {
         window.packingWorkspace.reset();
     }
-    statusMessage.textContent = message;
+    statusMessage.textContent = pending && switched
+        ? 'Beim Kontowechsel wurden nicht synchronisierte Häkchen des vorherigen Kontos auf diesem Gerät verworfen.'
+        : message || (pending ? 'Für die Synchronisierung melde dich mit demselben Konto an und wähle „Auf diesem Gerät angemeldet bleiben“.' : '');
     if (focus && !state.user) (state.setupAvailable ? setup : login).querySelector('h1').focus();
 }
 
@@ -134,12 +211,17 @@ function bindForm(selector, action, message, focus = false) {
     const button = form.querySelector('button');
     form.addEventListener('submit', async event => {
         event.preventDefault();
+        if (action === 'change-password' && !await mayDiscardPending()) return;
         const fields = Object.fromEntries(new FormData(form));
         if (action === 'login') fields.remember = form.elements.remember.checked;
         button.disabled = true;
         feedback.textContent = 'Bitte warten …';
         try {
             await request({action, ...fields});
+            if (action === 'change-password') {
+                await storage.forget(currentAccount).catch(() => {});
+                sessionChannel?.postMessage('changed');
+            }
             form.reset();
             feedback.textContent = '';
             await update(action === 'create-account' ? '' : message, focus);
@@ -159,12 +241,32 @@ bindForm('#create-form', 'create-account', 'Konto angelegt.');
 logout.addEventListener('click', async () => {
     logout.disabled = true;
     try {
+        if (!await mayDiscardPending()) return;
         await request({action: 'logout'});
+        await storage.forget(currentAccount).catch(() => {});
+        sessionChannel?.postMessage('changed');
         await update('Du bist abgemeldet.', true);
     } catch (error) {
-        statusMessage.textContent = error.message;
+        if (error.unavailable) await showOffline();
+        else statusMessage.textContent = error.message;
     } finally {
         logout.disabled = false;
     }
 });
-update().catch(error => { statusMessage.textContent = error.message; });
+window.addEventListener('online', recover);
+window.addEventListener('offline', showOffline);
+window.addEventListener('packliste:connection-lost', showOffline);
+window.addEventListener('packliste:verify-session', recover);
+sessionChannel?.addEventListener('message', recover);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) recover();
+});
+window.setInterval(() => {
+    if (document.hidden) return;
+    if (disconnected) {
+        if (navigator.onLine) recover();
+    } else {
+        window.packingWorkspace.retrySync();
+    }
+}, 15000);
+recover();

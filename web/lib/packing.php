@@ -417,8 +417,11 @@ final class PackingStore
                 break;
             case 'pack-item':
                 $item = $this->item($id, $data['item'] ?? null);
-                query($this->db, 'UPDATE items SET packed = ?, revision = revision + 1 WHERE id = ?',
-                    [(int) packingBoolean($data['packed'] ?? null), $item]);
+                $packed = (int) packingBoolean($data['packed'] ?? null);
+                if (!query($this->db, 'UPDATE items SET packed = ?, revision = revision + 1 WHERE id = ? AND packed <> ?',
+                    [$packed, $item, $packed])->rowCount()) {
+                    return ['id' => $id];
+                }
                 break;
             case 'reset-list':
                 query($this->db, 'UPDATE items i JOIN categories c ON c.id = i.category_id

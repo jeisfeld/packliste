@@ -18,6 +18,7 @@ try {
         $response = ['csrf' => $_SESSION['csrf'], 'user' => $user === null ? null : [
             'username' => $user['username'], 'role' => $user['role'],
         ]];
+        $response['offlineAccess'] = $user !== null && isset($_SESSION['selector']);
         $response['setupAvailable'] = $user === null && setupAvailable($db);
         if (($user['role'] ?? '') === 'admin') {
             $response['accounts'] = $db->query('SELECT username, role, active FROM users ORDER BY username')->fetchAll();

@@ -1,6 +1,6 @@
 # Packliste
 
-Selbst gehostete, deutschsprachige Web-App zum persönlichen Verwalten und Wiederverwenden von Packlisten. Die Meilensteine 1 bis 3 umfassen Anmeldung, Benutzerverwaltung, Listenbearbeitung, Packmodus sowie Import und Export. Packliste lässt sich als Web-App installieren und benötigt zum Anzeigen und Ändern der Listen eine Internetverbindung.
+Selbst gehostete, deutschsprachige Web-App zum persönlichen Verwalten und Wiederverwenden von Packlisten. Die Meilensteine 1 bis 3 umfassen Anmeldung, Benutzerverwaltung, Listenbearbeitung, Packmodus sowie Import und Export. Packliste lässt sich als Web-App installieren. Auf einem gemerkten Gerät kannst du bereits geladene Listen offline abhaken.
 
 - [Projektspezifikation](SPECIFICATION.md)
 - [Entwicklungsanweisungen](AGENTS.md)
@@ -22,6 +22,14 @@ Eine ausgewählte Liste füllt den Arbeitsbereich. Über **☰ → Meine Packlis
 ### Auf Android installieren
 
 Öffne die HTTPS-Adresse der Packliste in Chrome. Tippe im Hauptmenü auf **Installieren** oder auf **⋮ → App installieren** bzw. **Zum Startbildschirm hinzufügen** im Browser und bestätige. Danach lässt sich Packliste über das App-Symbol starten. Das Hauptmenü enthält außerdem **Passwort ändern**, **Abmelden** und für Administratoren **Benutzerverwaltung**. Das Manifest und der Service Worker müssen mit dem restlichen Inhalt von `web/` hochgeladen werden. Die App speichert keine privaten Listen im Service Worker.
+
+### Offline packen
+
+Melde dich mit **Auf diesem Gerät angemeldet bleiben** an und öffne online die Liste, die du unterwegs brauchst. Beim ersten Onlinebesuch lädt die App auch die Dateien für den Offline-Start. Danach kannst du diese Liste ohne Verbindung öffnen und Häkchen setzen oder entfernen. Die Übersicht zeigt offline die auf diesem Gerät gespeicherten Listen. Andere Bearbeitungen, Import und Export sind online verfügbar.
+
+Die App speichert ausstehende Häkchen in diesem Browser, auch wenn sie geschlossen wird. Sie synchronisiert beim nächsten Online-Start oder wenn die Verbindung bei geöffneter App zurückkommt. Der Hinweis auf ausstehende Änderungen bleibt sichtbar, bis der Server sie bestätigt. Beim Synchronisieren gilt pro Artikel der zuletzt übermittelte Haken. Änderungen für inzwischen gelöschte Artikel oder Listen werden gemeldet.
+
+Offline-Daten liegen auf dem Gerät. Verwende die Option zum Angemeldetbleiben auf einem vertrauenswürdigen Gerät. **Abmelden** löscht die lokalen Listen. Wenn noch Häkchen ausstehen, fragt die App vor dem Verwerfen nach. Abmelden braucht eine Onlineverbindung. Bei einer Anmeldung mit einem anderen Konto werden die lokalen Daten des vorherigen Kontos entfernt. Löschen der Browserdaten entfernt auch nicht synchronisierte Häkchen.
 
 ### CSV-Format
 

@@ -10,6 +10,8 @@ window.packingWorkspace = (() => {
     const listElement = document.querySelector('#packing-lists');
     const detailElement = document.querySelector('#packing-list');
     const status = document.querySelector('#packing-status');
+    const syncStatus = document.querySelector('#sync-status');
+    const storage = window.packlisteOffline;
     const itemActions = document.querySelector('#item-actions');
     const allItems = document.querySelector('#all-items');
     const newList = document.querySelector('#new-list');
@@ -37,12 +39,16 @@ window.packingWorkspace = (() => {
     let busy = false;
     let editorAction;
     let pendingImport;
+    let offline = false;
+    let cacheEnabled = false;
+    let syncing;
+    let syncMessage = '';
 
     function setBusy(value) {
         busy = value;
         openOverview.disabled = value;
-        newList.disabled = value;
-        startImport.disabled = value;
+        newList.disabled = value || offline;
+        startImport.disabled = value || offline;
     }
 
     function element(tag, text, className) {
@@ -68,10 +74,11 @@ window.packingWorkspace = (() => {
         return row;
     }
 
-    async function request(params = {}, payload, download = false) {
+    async function request(params = {}, payload, download = false, token = csrf) {
         const query = new URLSearchParams(params);
-        const headers = {'X-CSRF-Token': csrf};
+        const headers = {'X-CSRF-Token': token};
         const options = {headers};
+        if (!payload || payload.action === 'pack-item') options.signal = AbortSignal.timeout(10000);
         if (payload !== undefined) {
             options.method = 'POST';
             headers['Content-Type'] = 'application/json';
@@ -81,8 +88,11 @@ window.packingWorkspace = (() => {
         try {
             response = await fetch(query.size ? `${endpoint}?${query}` : endpoint, options);
         } catch {
+            notify('connection-lost');
             throw new Error('Verbindung fehlgeschlagen. Prüfe deine Internetverbindung.');
         }
+        if ([502, 503, 504].includes(response.status)) notify('connection-lost');
+        if (response.status === 401 || response.status === 403) notify('verify-session');
         if (response.ok && download) return response.blob();
         let data;
         try {
@@ -97,6 +107,94 @@ window.packingWorkspace = (() => {
             throw error;
         }
         return data;
+    }
+
+    function notify(event) {
+        window.dispatchEvent(new Event(`packliste:${event}`));
+    }
+
+    async function updateSyncStatus() {
+        const token = generation;
+        const {pending, dropped} = cacheEnabled ? await storage.syncStatus(owner).catch(() => ({})) : {};
+        if (token !== generation) return;
+        const connection = offline ? 'Offline · nur Häkchen können geändert werden.' : '';
+        const waiting = pending ? `${pending} ${pending === 1 ? 'Änderung wartet' : 'Änderungen warten'} auf Synchronisierung.` : '';
+        const notice = dropped
+            ? `${dropped} ${dropped === 1 ? 'Änderung konnte' : 'Änderungen konnten'} nicht übernommen werden. Artikel oder Liste nicht mehr vorhanden.`
+            : '';
+        syncStatus.textContent = [connection, waiting, notice, syncMessage].filter(Boolean).join(' ');
+        if (dropped) syncStatus.append(button('Schließen', async () => {
+            try {
+                await storage.dismissNotices(owner);
+                await updateSyncStatus();
+            } catch {
+                status.textContent = 'Der Hinweis konnte nicht entfernt werden.';
+            }
+        }, {label: 'Synchronisierungshinweis schließen'}));
+        syncStatus.hidden = !syncStatus.textContent;
+    }
+
+    function synchronize() {
+        if (syncing || busy || offline || !cacheEnabled) return;
+        const user = owner;
+        const token = generation;
+        syncing = (async () => {
+            try {
+                if (!await storage.pending(user) || token !== generation) return;
+                await updateSyncStatus();
+                const verified = await window.packlisteSession();
+                if (verified.user?.username !== user || !verified.offlineAccess) {
+                    notify('verify-session');
+                    return;
+                }
+                csrf = verified.csrf;
+                const dropped = await storage.sync(user, async change => {
+                    if (token !== generation || offline) throw new Error('Synchronisierung unterbrochen.');
+                    await request({}, {action: 'pack-item', list: change.list, item: change.item, packed: change.packed},
+                        false, verified.csrf);
+                });
+                if (token !== generation) return;
+                syncMessage = dropped ? '' : 'Häkchen synchronisiert.';
+                if (!busy) {
+                    const focused = document.activeElement?.dataset.focus;
+                    await select(list?.id ?? overviewId, false, false);
+                    if (focused && token === generation) focus(focused);
+                }
+            } catch (error) {
+                if (token === generation && !offline) syncMessage = 'Synchronisierung unterbrochen. Die Änderungen bleiben gespeichert.';
+                if (error.unavailable) notify('connection-lost');
+            } finally {
+                syncing = null;
+                if (token === generation) await updateSyncStatus();
+            }
+        })();
+    }
+
+    async function setPacked(item, packed, key) {
+        if (busy) return;
+        if (!cacheEnabled) {
+            await save({action: 'pack-item', list: list.id, item: item.id, packed}, {key});
+            return;
+        }
+        const token = generation;
+        setBusy(true);
+        try {
+            const cached = await storage.queue(owner, list.id, item.id, packed);
+            if (token !== generation) return;
+            list = cached;
+            syncMessage = '';
+            renderDetail();
+            focus(key);
+            status.textContent = '';
+            await updateSyncStatus();
+        } catch (error) {
+            if (token === generation) status.textContent = error.message || 'Das Häkchen konnte nicht gespeichert werden.';
+        } finally {
+            if (token === generation) {
+                setBusy(false);
+                synchronize();
+            }
+        }
     }
 
     function lastViewKey() {
@@ -120,6 +218,15 @@ window.packingWorkspace = (() => {
     }
 
     async function refresh(id, token) {
+        if (offline) {
+            const saved = await storage.saved(owner);
+            if (token !== generation) return;
+            lists = saved.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+            list = lists.find(entry => entry.id === id) ?? null;
+            if (list || id === overviewId) rememberView(list?.id);
+            render();
+            return;
+        }
         const overview = await request();
         const selected = id === 'all' ? {id} : overview.lists.find(entry => entry.id === id);
         let current = null;
@@ -133,6 +240,8 @@ window.packingWorkspace = (() => {
                     csrf = refreshed.csrf;
                     lists = refreshed.lists;
                     list = null;
+                    if (cacheEnabled) await storage.prune(owner, new Set(lists.map(entry => entry.id))).catch(() => {});
+                    if (token !== generation) return;
                     rememberView(null);
                     render();
                 }
@@ -142,6 +251,18 @@ window.packingWorkspace = (() => {
         if (token !== generation) return;
         csrf = overview.csrf;
         lists = overview.lists;
+        if (cacheEnabled) {
+            try {
+                await storage.prune(owner, new Set(lists.map(entry => entry.id)));
+                if (current && current.id !== 'all') current = await storage.saveList(owner, current);
+            } catch {
+                if (token === generation) {
+                    cacheEnabled = false;
+                    syncMessage = 'Diese Liste konnte nicht für die Offline-Nutzung gespeichert werden.';
+                }
+            }
+        }
+        if (token !== generation) return;
         list = current;
         rememberView(current?.id);
         render();
@@ -159,7 +280,7 @@ window.packingWorkspace = (() => {
         (control ?? currentHeading())?.focus({preventScroll: true});
     }
 
-    async function select(id, focusHeading = true) {
+    async function select(id, focusHeading = true, sync = true) {
         if (busy) return;
         const token = generation;
         setBusy(true);
@@ -173,12 +294,16 @@ window.packingWorkspace = (() => {
         } catch (error) {
             if (token === generation) status.textContent = error.message;
         } finally {
-            if (token === generation) setBusy(false);
+            if (token === generation) {
+                setBusy(false);
+                await updateSyncStatus();
+                if (sync) synchronize();
+            }
         }
     }
 
     async function save(payload, options = {}) {
-        if (busy) return false;
+        if (busy || offline) return false;
         const token = generation;
         setBusy(true);
         const {key, dialog, selectResult = true, message = 'Gespeichert.', edit = false} = options;
@@ -187,6 +312,8 @@ window.packingWorkspace = (() => {
         if (feedback) feedback.textContent = 'Wird gespeichert …';
         let saved = false;
         try {
+            if (syncing) await syncing;
+            if (token !== generation || offline) return false;
             const result = await request({}, payload);
             if (token !== generation) return false;
             saved = true;
@@ -609,13 +736,19 @@ window.packingWorkspace = (() => {
 
     function renderOverview() {
         listElement.replaceChildren();
-        allExports.hidden = lists.length === 0;
+        newList.hidden = offline;
+        allItems.hidden = offline;
+        allExports.hidden = offline || lists.length === 0;
         emptyOverview.hidden = lists.length > 0;
+        emptyOverview.textContent = offline
+            ? 'Noch keine Liste offline verfügbar. Öffne eine Liste, wenn du online bist.'
+            : 'Erstelle eine Liste oder importiere eine vorhandene Datei über das Hauptmenü.';
         for (const [index, entry] of lists.entries()) {
             const row = element('li', undefined, 'packing-list-entry');
             const chooser = button(entry.name, () => select(entry.id));
             chooser.title = entry.name;
-            row.append(chooser, ordering(row, 'lists', entry.id, index, lists.length, entry.name, {action: 'move-list', list: entry.id}));
+            row.append(chooser);
+            if (!offline) row.append(ordering(row, 'lists', entry.id, index, lists.length, entry.name, {action: 'move-list', list: entry.id}));
             listElement.append(row);
         }
     }
@@ -667,7 +800,7 @@ window.packingWorkspace = (() => {
             if (body.hidden) header.querySelector('.group-toggle').click();
             editItem(group);
         }, {label: `Artikel zu ${group.name} hinzufügen`, key: `add-${group.id}`});
-        header.append(add);
+        if (!offline) header.append(add);
         if (mode === 'edit') {
             if (list.categories.length > 1) {
                 header.after(ordering(section, 'groups', group.id, index, list.categories.length, group.name,
@@ -704,7 +837,7 @@ window.packingWorkspace = (() => {
                     if (busy) return;
                     checkbox.disabled = true;
                     try {
-                        await save({action: 'pack-item', list: list.id, item: item.id, packed}, {key});
+                        await setPacked(item, packed, key);
                     } finally {
                         checkbox.disabled = false;
                     }
@@ -715,7 +848,8 @@ window.packingWorkspace = (() => {
             if (item.quantity > 1) label.append(element('span', `× ${item.quantity}`, 'packing-quantity'));
             content.append(label);
             if (item.note) content.append(element('p', item.note, 'packing-note'));
-            row.append(content, itemMenu(row, group, item));
+            row.append(content);
+            if (!offline) row.append(itemMenu(row, group, item));
             items.append(row);
         }
         if (visible.length) body.append(items);
@@ -809,7 +943,7 @@ window.packingWorkspace = (() => {
         title.tabIndex = -1;
         const heading = element('div', undefined, 'packing-detail-heading');
         heading.append(title);
-        if (list.id !== 'all') heading.append(exportMenu(list.id));
+        if (!offline && list.id !== 'all') heading.append(exportMenu(list.id));
         detailElement.append(heading);
         if (list.id === 'all') {
             renderAllItems();
@@ -827,7 +961,7 @@ window.packingWorkspace = (() => {
         itemTools.setAttribute('aria-pressed', showItemButtons);
         const modeBar = actions(pack, edit, itemTools);
         modeBar.classList.add('packing-mode-bar');
-        detailElement.append(modeBar);
+        if (!offline) detailElement.append(modeBar);
         if (mode === 'edit') {
             detailElement.append(actions(
                 button('Liste umbenennen', () => editName('Liste umbenennen', list.name,
@@ -852,8 +986,8 @@ window.packingWorkspace = (() => {
             }, {key: 'filter', label: openOnly ? 'Alle anzeigen' : 'Nur offene anzeigen'});
             const progressRow = element('div', undefined, 'packing-progress');
             progressRow.append(progress, element('span', label));
-            const packingBar = actions(filter,
-                button('Zurücksetzen', () => {
+            const packingBar = actions(filter);
+            if (!offline) packingBar.append(button('Zurücksetzen', () => {
                     if (window.confirm('Alle Häkchen dieser Liste zurücksetzen?')) {
                         save({action: 'reset-list', list: list.id}, {key: 'reset', message: 'Häkchen zurückgesetzt.'});
                     }
@@ -879,6 +1013,7 @@ window.packingWorkspace = (() => {
     }
 
     function render(ready = true) {
+        overviewElement.classList.toggle('offline-view', offline);
         overviewElement.hidden = !ready || list !== null;
         detailElement.hidden = !ready || list === null;
         if (ready && !list) openOverview.setAttribute('aria-current', 'page');
@@ -1023,15 +1158,40 @@ window.packingWorkspace = (() => {
     });
 
     return {
-        open(username, focusHeading = false) {
-            if (owner === username) return;
-            this.reset();
+        open(username, focusHeading = false, access = {}) {
+            const sameUser = owner === username;
+            const returningOnline = sameUser && offline && !access.offline;
+            if (sameUser && offline === Boolean(access.offline) && cacheEnabled === Boolean(access.cache)) {
+                if (access.csrf) csrf = access.csrf;
+                synchronize();
+                return;
+            }
+            if (!sameUser) this.reset();
+            else {
+                generation++;
+                setBusy(false);
+            }
             owner = username;
-            select(lastView(), focusHeading);
+            offline = Boolean(access.offline);
+            cacheEnabled = Boolean(access.cache);
+            if (access.csrf) csrf = access.csrf;
+            if (offline) {
+                mode = 'pack';
+                for (const dialog of [editor, importDialog, itemActions, reportDialog]) if (dialog.open) dialog.close();
+            }
+            // Keep the user's online view if it wasn't available while disconnected.
+            const id = returningOnline && !list ? lastView() : (list?.id ?? lastView());
+            select(id, focusHeading);
         },
+        retrySync: synchronize,
         reset() {
             generation++;
             owner = null;
+            offline = false;
+            cacheEnabled = false;
+            syncMessage = '';
+            syncStatus.textContent = '';
+            syncStatus.hidden = true;
             setBusy(false);
             csrf = '';
             lists = [];

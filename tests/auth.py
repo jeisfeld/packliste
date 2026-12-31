@@ -76,6 +76,7 @@ def run_checks():
     for icon in manifest["icons"]:
         admin.call(icon["src"])
     assert b"self.registration.scope" in admin.call("service-worker.js")
+    assert b"assets/offline.js" in admin.call("app.html")
     admin.call("../db_config.php", expected=404)
     admin.call("database/001_users.sql", expected=404)
     admin.call("lib/database.php", expected=404)
@@ -85,13 +86,15 @@ def run_checks():
     prior = admin.cookie("session").value
     admin.login("admin_test", ADMIN_PASSWORD, remember=False)
     assert admin.cookie("session").value != prior
-    assert admin.state()["user"]["role"] == "admin"
+    admin_state = admin.state()
+    assert admin_state["user"]["role"] == "admin" and admin_state["offlineAccess"] is False
     admin.action("create-account", username="Person", password=USER_PASSWORD)
     admin.action("create-account", 409, username="person", password=USER_PASSWORD)
 
     member = Browser()
     member.login("person", USER_PASSWORD)
-    assert "accounts" not in member.state()
+    member_state = member.state()
+    assert "accounts" not in member_state and member_state["offlineAccess"] is True
     member.action("create-account", 403, username="other", password=USER_PASSWORD)
     member.action("set-active", 403, username="person", active=False)
     old_cookie = member.cookie("device")

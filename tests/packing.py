@@ -53,6 +53,9 @@ def edit_checks(admin, member, second_session):
     assert detail(second_session, list_id)["categories"][0]["items"][0]["packed"] is False
     post(admin, "pack-item", list=list_id, item=item["id"], packed=True)
     assert int(overview(second_session)[0]["packed"]) == 1
+    revision = detail(second_session, list_id)["revision"]
+    post(admin, "pack-item", list=list_id, item=item["id"], packed=True)
+    assert detail(second_session, list_id)["revision"] == revision
 
     member_list = post(member, "create-list", name="Nur für mich")["id"]
     post(member, "create-category", list=member_list, name="Privat")

@@ -192,3 +192,16 @@ textarea, select { font: inherit; color: inherit; border: 1px solid #819893; bor
 #duplicates-results ul { list-style: none; padding: 0; }
 #duplicates-results li { margin-bottom: .3rem; overflow-wrap: anywhere; }
 #duplicates-results button { text-align: left; overflow-wrap: anywhere; }
+
+#sync-status {
+  margin: 0 0 .45rem;
+  padding: .3rem .6rem;
+  border-inline-start: 3px solid var(--accent);
+  background: #e6f0ed;
+  color: #233e39;
+  font-size: .9rem;
+}
+
+.offline-view .packing-list-entry { grid-template-columns: minmax(0, 1fr); }
+
+#sync-status button { margin-inline-start: .45rem; }

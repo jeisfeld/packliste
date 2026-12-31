@@ -71,13 +71,13 @@ Array-Reihenfolge definiert die manuelle Listen- und Gruppenreihenfolge. `note` 
 - Logo: bereitgestellte SVG-/ICO-Favicons in `web/` und PNG-App-Icons in `web/assets/icons/` verwenden; PWA-Manifest entsprechend verknüpfen. Das Logo ist ein weißer Koffer mit Häkchen auf dunkelpetrolfarbenem Grund (`#14675E`). Favicon und Icons auch beim Betrieb im Unterverzeichnis korrekt laden.
 
 - Schlankes PHP-Backend, PDO/MariaDB, klar getrennte JSON-API und HTML/CSS/JavaScript-Frontend. Keine Pflicht zu Node.js, Docker oder dauerhaft laufenden Prozessen auf dem Produktiv-Webhost. Lokale Entwicklungsabhängigkeiten sind möglich.
-- Installierbare PWA (Manifest, Icons, HTTPS, Start-URL und Scope relativ zum App-Unterverzeichnis). Service-Worker-Scope auf die Anwendung begrenzen. Keine privaten API-Antworten im Service Worker unkontrolliert cachen. Offline-Synchronisierung erst in späterer Phase.
+- Installierbare PWA (Manifest, Icons, HTTPS, Start-URL und Scope relativ zum App-Unterverzeichnis). Service-Worker-Scope auf die Anwendung begrenzen. Der Service Worker speichert nur öffentliche Dateien der App. Offline-Kopien geöffneter Listen und ausstehende Häkchen werden in IndexedDB des gemerkten Kontos verwaltet.
 - Alle Pfade einschließlich API, Assets, Redirects, Cookie-Pfad, Manifest und Service Worker unter einem konfigurierbaren Basispfad. Ohne Hardcoding eines Domainnamens; testbar auch in Unterverzeichnis.
 - Relationale Tabellen: `users`, `auth_tokens`, `packing_lists`, `categories`, `items`. Fremdschlüssel, eindeutige IDs, Integritätsregeln und Transaktionen. Listen haben owner_id und sort_order; Kategorien list_id und sort_order; Artikel category_id, Name, Menge, Notiz, Zustand. Stabile IDs (z. B. UUIDs), Änderungszeitpunkte und Revisionsinformationen als Vorbereitung für Offline-Sync. Bei späterer Synchronisierung Löschungen und Konflikte ausdrücklich modellieren.
 - Versionierte SQL-Migrationen, Datenbank-Schema mit utf8mb4 und separatem DB-Benutzer mit minimal erforderlichen Rechten.
 - Sicherheitsanforderungen: serverseitige objektbezogene Zugriffsprüfung bei jeder Anfrage, Prepared Statements, sichere Passwort-Hashes (PHP password_hash/password_verify), Session-ID nach Login erneuern, CSRF-Schutz, Ausgabe-Escaping/XSS-Schutz, Login-Rate-Limit, HTTPS, Secure/HttpOnly/SameSite-Cookies. Remember-me-Token kryptografisch zufällig, serverseitig nur gehasht, begrenzt, rotierend und widerrufbar; keine Tokens in localStorage. Keine Geheimnisse im Git oder öffentlich erreichbaren Verzeichnissen. Unterverzeichnis ist keine vollständige Browser-Origin-Isolation: übrige Seiten derselben Domain müssen vertrauenswürdig sein.
 - Produktion: DB-Zugangsdaten als serverlokale Konfiguration außerhalb des Webroots, sofern Hosting es unterstützt; ansonsten explizit abgesicherte Konfiguration und nachgewiesener Zugriffsschutz. Nur öffentliche App-Dateien deployen, nicht .git, Tests, private Konfigurationsdateien, Backups oder SQL-Dumps. Keine echten Daten in Tests. Vor Migration Backups und Rollback planen.
-- Synchronisierung in V1 durch gemeinsame MariaDB-Datenbank (Änderungen beim Laden/Aktualisieren; keine Offline- oder Echtzeit-Kollaboration erforderlich). Sichtbarer Status für laufende/fehlgeschlagene Speicherungen; keine Erfolgsmeldung bei fehlgeschlagenem Request.
+- Synchronisierung über MariaDB. Der Offline-Packmodus synchronisiert Häkchen bei erneuter Verbindung oder beim nächsten Online-Start. Der zuletzt übermittelte Zustand gilt je Artikel. Gelöschte Artikel werden nicht wieder angelegt. Sichtbarer Status für laufende/fehlgeschlagene Speicherungen; keine Erfolgsmeldung bei fehlgeschlagenem Request.
 
 ## Meilensteine
 
@@ -85,7 +85,7 @@ Array-Reihenfolge definiert die manuelle Listen- und Gruppenreihenfolge. `note` 
 2. Kernfunktionen: Listen, Gruppen, Artikel, Sortierung, Packmodus, Duplizieren, Reset, mobile und Desktop-Ansicht.
 3. Datenaustausch: JSON v1 und CSV, Vorschau, Validierung, Backup/Restore. Vorhandene private Exporte separat importieren.
 4. PWA: Installierbarkeit und Tests unter HTTPS im Unterverzeichnis, Android und Windows.
-5. Später: Offline-Packmodus mit IndexedDB pro Benutzer, Warteschlange, Konfliktregeln, sichere Bereinigung bei Logout; anschließend optional gemeinsame Listen und Rollen pro Liste.
+5. Offline-Packmodus für bereits geladene Listen auf gemerkten Geräten. Gemeinsame Listen und Rollen pro Liste bleiben optional für später.
 
 ## Akzeptanzkriterien
 

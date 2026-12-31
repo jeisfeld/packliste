@@ -9,6 +9,6 @@
 - Keine absoluten Domain-/Root-Pfade hardcoden; teste Unterverzeichnisinstallation einschließlich PWA-Scope. Nutze same-origin API, sichere Cookies und CSRF-Schutz, serverseitige Autorisierung auf jeder Ressource, PDO Prepared Statements und Transaktionen. Sichere langlebige Anmeldung mit Widerruf, keine öffentlichen Standardpasswörter.
 - Keine irreversible Änderung ohne Rückfrage. Erhalte Datenformat-Kompatibilität; schemaVersion 1 als dokumentiertes JSON-Import-/Exportformat unterstützen. Keine produktiven Daten in Tests/Logs.
 - Implementiere in kleinen nachvollziehbaren Schritten mit Tests. Mindestens PHP-Syntaxprüfung, automatisierte Tests der Kern-API, Autorisierung, Import, Sortierung und Duplizierung; UI- und Mobiltests wo möglich. Dokumentiere konkrete Testbefehle nach Einrichtung. Melde nicht ausgeführte Prüfungen sowie Annahmen offen.
-- Offline-Nutzung und Listenteilung sind spätere Phasen; bereite stabile IDs und Revisionen vor, aber implementiere keine unnötige Offline-Komplexität in V1.
+- Offline-Nutzung umfasst Anzeigen und Abhaken bereits geladener Packlisten. Listenteilung und weitere Offline-Bearbeitung bleiben spätere Phasen.
 - Verwende für zusammengehörige Arbeiten und Folgekorrekturen denselben Feature-Branch, sofern der Nutzer keine andere Aufteilung wünscht. Beginne neue Arbeiten auf dem aktuellen `origin/master`, benenne den Branch ohne Schrägstriche, committe und pushe die geprüften Änderungen.
 - Keine GitHub Actions mit Deployment oder Veröffentlichung ohne ausdrückliche Freigabe.
