@@ -22,7 +22,7 @@ Eigenständige, deutschsprachige Anwendung als Ersatz für einen nicht mehr gepf
 - Umschaltbarer Filter: alle Artikel oder nur offene. Bei ausgeblendeten Artikeln keine Daten löschen. Gruppen ohne offene Artikel sind im Filter ausgeblendet. Gerade abgehakte Artikel und ihre Gruppen bleiben fünf Sekunden sichtbar, damit sich das Häkchen rückgängig machen lässt.
 - Fortschritt für die Liste und Anzahl offener Artikel je Gruppe. Gruppen können unabhängig ein- und ausgeklappt werden.
 - Alle Häkchen einer Liste zurücksetzen, mit Bestätigung; Artikel, Mengen, Gruppen und Sortierung bleiben erhalten.
-- Kompakte mobile und Desktop-Ansicht mit Touch-Zielen, Schnellaktionen zum Hinzufügen und Bearbeiten von Artikeln und ausgeblendeter Standardmenge 1. Die gewählte Liste füllt den Arbeitsbereich. Die Übersicht ist über das Hauptmenü erreichbar. Die zuletzt geöffnete Ansicht wird pro Konto und Browser wieder geöffnet.
+- Kompakte mobile und Desktop-Ansicht mit Touch-Zielen, Schnellaktionen zum Hinzufügen und Bearbeiten von Artikeln und ausgeblendeter Standardmenge 1. Die gewählte Liste füllt den Arbeitsbereich. Die Übersicht ist über das Hauptmenü erreichbar. Die zuletzt geöffnete Ansicht, der Modus, der Filter für offene Artikel und die Sichtbarkeit der Artikelaktionen werden pro Konto und Browser gespeichert.
 
 ### Benutzer und Anmeldung
 - Mehrbenutzerfähigkeit von Beginn an; anfangs ein Administrator.

@@ -17,7 +17,7 @@ Selbst gehostete, deutschsprachige Web-App zum persönlichen Verwalten und Wiede
 - **Importieren** im Hauptmenü nimmt UTF-8-Dateien in JSON v1 oder im unten dokumentierten CSV-Format an. Für die neun vorhandenen Packlisten die privat aufbewahrte JSON-Datei bzw. jede einzelne JSON-Datei auswählen, die Vorschau prüfen und **Importieren** bestätigen. Ein Import legt neue Listen an. Mit **Alle Artikel offen importieren** bleiben sämtliche Artikel der importierten Listen offen. Je Datei sind bis zu 4 MiB möglich.
 - Über **Liste exportieren** oder **Alle exportieren** kannst du JSON und CSV herunterladen. Verwende JSON als Backup und denselben Importweg zur Wiederherstellung. Eine Wiederherstellung fügt Listen hinzu und ersetzt vorhandene Listen nicht. Falls eine Sicherung größer als 4 MiB wird, exportiere die Listen einzeln für die spätere Wiederherstellung.
 
-Eine ausgewählte Liste füllt den Arbeitsbereich. Über **☰ → Meine Packlisten** kommst du zur Übersicht zurück. Packliste öffnet pro Konto und Browser wieder die zuletzt genutzte Ansicht. Ohne gespeicherte Ansicht oder nach dem Löschen der zuletzt geöffneten Liste erscheint die Übersicht.
+Eine ausgewählte Liste füllt den Arbeitsbereich. Über **☰ → Meine Packlisten** kommst du zur Übersicht zurück. Packliste merkt sich pro Konto und Browser die zuletzt genutzte Ansicht, den Modus **Packen** oder **Bearbeiten**, den Filter **Nur offene** und die sichtbaren **Artikelaktionen**. Offline ist nur der Packmodus verfügbar. Sobald die Verbindung zurückkehrt, gilt wieder der gespeicherte Modus. Ohne gespeicherte Ansicht oder nach dem Löschen der zuletzt geöffneten Liste erscheint die Übersicht.
 
 ### Auf Android installieren
 

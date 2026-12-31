@@ -33,7 +33,7 @@ window.packingWorkspace = (() => {
     let generation = 0;
     let lists = [];
     let list = null;
-    let mode = 'pack';
+    let preferredMode = 'pack';
     let openOnly = false;
     let showItemButtons = false;
     let busy = false;
@@ -207,7 +207,7 @@ window.packingWorkspace = (() => {
         entry.timer = window.setTimeout(() => {
             if (recentChecks.get(id) !== entry) return;
             recentChecks.delete(id);
-            if (list?.id !== entry.listId || !openOnly || mode !== 'pack'
+            if (list?.id !== entry.listId || !openOnly || !isPackingMode()
                 || !list.categories.some(group => group.items.some(item => item.id === id && item.packed))) return;
             const active = document.activeElement;
             const hadFocus = detailElement.contains(active);
@@ -224,7 +224,7 @@ window.packingWorkspace = (() => {
 
         const showPendingUndo = () => {
             clearRecentCheck(item.id);
-            if (!packed || mode !== 'pack' || !openOnly || list?.id !== listId
+            if (!packed || !isPackingMode() || !openOnly || list?.id !== listId
                 || !list.categories.some(group => group.items.some(row => row.id === item.id && row.packed))) return;
             const entry = {listId, until: performance.now() + 5000};
             recentChecks.set(item.id, entry);
@@ -259,13 +259,43 @@ window.packingWorkspace = (() => {
         }
     }
 
-    function lastViewKey() {
-        return `packliste:last-list:${new URL('./', location.href).pathname}:${owner}`;
+    function viewStorageKey(setting) {
+        return `packliste:${setting}:${new URL('./', location.href).pathname}:${owner}`;
+    }
+
+    function isPackingMode() {
+        return offline || preferredMode === 'pack';
+    }
+
+    function restorePackingOptions() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(viewStorageKey('packing-options')));
+            preferredMode = saved?.mode === 'edit' ? 'edit' : 'pack';
+            openOnly = saved?.openOnly === true;
+            showItemButtons = saved?.showItemButtons === true;
+        } catch {
+            // Use the defaults if browser storage is unavailable or invalid.
+        }
+    }
+
+    function rememberPackingOptions() {
+        try {
+            localStorage.setItem(viewStorageKey('packing-options'), JSON.stringify({
+                mode: preferredMode, openOnly, showItemButtons,
+            }));
+        } catch {
+            // The controls still work for the current session.
+        }
+    }
+
+    function preferMode(next) {
+        preferredMode = next;
+        rememberPackingOptions();
     }
 
     function lastView() {
         try {
-            return localStorage.getItem(lastViewKey());
+            return localStorage.getItem(viewStorageKey('last-list'));
         } catch {
             return null;
         }
@@ -273,7 +303,7 @@ window.packingWorkspace = (() => {
 
     function rememberView(id) {
         try {
-            localStorage.setItem(lastViewKey(), id ?? overviewId);
+            localStorage.setItem(viewStorageKey('last-list'), id ?? overviewId);
         } catch {
             // List selection still works when browser storage is unavailable.
         }
@@ -440,7 +470,7 @@ window.packingWorkspace = (() => {
             const result = await request({}, payload);
             if (token !== generation) return false;
             saved = true;
-            if (edit) mode = 'edit';
+            if (edit) preferMode('edit');
             if (dialog) dialog.close();
             const id = selectResult ? (result.id ?? result.ids?.[0] ?? list?.id) : list?.id;
             await refresh(id, token, beforeRender);
@@ -925,7 +955,7 @@ window.packingWorkspace = (() => {
             editItem(group);
         }, {label: `Artikel zu ${group.name} hinzufügen`, key: `add-${group.id}`});
         if (!offline) header.append(add);
-        if (mode === 'edit') {
+        if (!isPackingMode()) {
             if (list.categories.length > 1) {
                 header.after(ordering(section, 'groups', group.id, index, list.categories.length, group.name,
                     {action: 'move-category', list: list.id, category: group.id}));
@@ -940,16 +970,16 @@ window.packingWorkspace = (() => {
                     {action: 'delete-category', list: list.id, category: group.id}))));
         }
         const items = element('ul', undefined, 'packing-items');
-        const visible = mode === 'pack' && openOnly ? group.items.filter(showAsOpen) : group.items;
-        if (group.items.length === 0 && (mode === 'edit' || !openOnly)) {
+        const visible = isPackingMode() && openOnly ? group.items.filter(showAsOpen) : group.items;
+        if (group.items.length === 0 && (!isPackingMode() || !openOnly)) {
             body.append(element('p', 'Keine Artikel.', 'hint'));
         }
         for (const item of visible) {
             const row = element('li', undefined, 'packing-item');
             const title = element('strong', item.name);
             const content = element('div', undefined, 'packing-item-content');
-            const label = element(mode === 'pack' ? 'label' : 'div', undefined, 'packing-check');
-            if (mode === 'pack') {
+            const label = element(isPackingMode() ? 'label' : 'div', undefined, 'packing-check');
+            if (isPackingMode()) {
                 const checkbox = element('input');
                 checkbox.type = 'checkbox';
                 checkbox.checked = item.packed;
@@ -997,7 +1027,7 @@ window.packingWorkspace = (() => {
                     const occurrence = element('li');
                     const name = `${source.name}${source.quantity > 1 ? ` × ${source.quantity}` : ''}`;
                     occurrence.append(button(name, () => {
-                        mode = 'pack';
+                        preferMode('pack');
                         select(source.list);
                     }));
                     if (source.note) occurrence.append(element('p', source.note, 'packing-note'));
@@ -1083,10 +1113,11 @@ window.packingWorkspace = (() => {
         }
         const pack = button('Packen', () => switchMode('pack'), {key: 'mode-pack'});
         const edit = button('Bearbeiten', () => switchMode('edit'), {key: 'mode-edit'});
-        pack.setAttribute('aria-pressed', mode === 'pack');
-        edit.setAttribute('aria-pressed', mode === 'edit');
+        pack.setAttribute('aria-pressed', isPackingMode());
+        edit.setAttribute('aria-pressed', !isPackingMode());
         const itemTools = button('Aktionen', () => {
             showItemButtons = !showItemButtons;
+            rememberPackingOptions();
             renderDetail();
             focus('item-tools');
         }, {key: 'item-tools', label: 'Artikelaktionen'});
@@ -1094,7 +1125,7 @@ window.packingWorkspace = (() => {
         const modeBar = actions(pack, edit, itemTools);
         modeBar.classList.add('packing-mode-bar');
         if (!offline) detailElement.append(modeBar);
-        if (mode === 'edit') {
+        if (!isPackingMode()) {
             detailElement.append(actions(
                 button('Liste umbenennen', () => editName('Liste umbenennen', list.name,
                     {action: 'rename-list', list: list.id}, {key: 'rename-list'}), {key: 'rename-list'}),
@@ -1113,6 +1144,7 @@ window.packingWorkspace = (() => {
             progress.setAttribute('aria-label', label);
             const filter = button(openOnly ? 'Alle anzeigen' : 'Nur offene', () => {
                 openOnly = !openOnly;
+                rememberPackingOptions();
                 renderDetail();
                 focus('filter');
             }, {key: 'filter', label: openOnly ? 'Alle anzeigen' : 'Nur offene anzeigen'});
@@ -1129,7 +1161,7 @@ window.packingWorkspace = (() => {
         }
         duplicateSummary();
         if (!list.categories.length) detailElement.append(element('p', 'Diese Liste enthält noch keine Gruppen.', 'hint'));
-        const filtering = mode === 'pack' && openOnly;
+        const filtering = isPackingMode() && openOnly;
         const visibleGroups = list.categories.map((group, index) => ({group, index}))
             .filter(({group}) => !filtering || group.items.some(showAsOpen));
         visibleGroups.forEach(({group, index}) => detailElement.append(renderGroup(group, index)));
@@ -1139,7 +1171,7 @@ window.packingWorkspace = (() => {
     }
 
     function switchMode(next) {
-        mode = next;
+        preferMode(next);
         render();
         focus(`mode-${next}`);
     }
@@ -1317,11 +1349,11 @@ window.packingWorkspace = (() => {
                 setBusy(false);
             }
             owner = username;
+            if (!sameUser) restorePackingOptions();
             offline = Boolean(access.offline);
             cacheEnabled = Boolean(access.cache);
             if (access.csrf) csrf = access.csrf;
             if (offline) {
-                mode = 'pack';
                 for (const dialog of [editor, importDialog, itemActions, reportDialog]) if (dialog.open) dialog.close();
             }
             // Keep the user's online view if it wasn't available while disconnected.
@@ -1343,7 +1375,7 @@ window.packingWorkspace = (() => {
             csrf = '';
             lists = [];
             list = null;
-            mode = 'pack';
+            preferredMode = 'pack';
             openOnly = false;
             showItemButtons = false;
             status.textContent = '';
